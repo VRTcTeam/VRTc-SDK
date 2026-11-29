@@ -583,7 +583,7 @@ mod tests {
                     Ok(0) => break,
                     Ok(read) => {
                         request.extend_from_slice(&buffer[..read]);
-                        if request.windows(4).any(|window| window == b"\\r\\n\\r\\n") {
+                        if request.windows(4).any(|window| window == b"\r\n\r\n") {
                             break;
                         }
                     }
@@ -594,7 +594,7 @@ mod tests {
 
             stream
                 .write_all(
-                    b"HTTP/1.1 302 Found\\r\\nLocation: /final\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n",
+                    b"HTTP/1.1 302 Found\r\nLocation: /final\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                 )
                 .expect("test HTTP redirect response should be written");
             String::from_utf8_lossy(&request).into_owned()
