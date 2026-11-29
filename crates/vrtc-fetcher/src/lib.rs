@@ -189,23 +189,7 @@ impl FetchEngine {
                             false,
                         )
                     })?;
-                let next = current.join(location).map_err(|_| {
-                    fetch_error(
-                        "INVALID_REDIRECT_URL",
-                        "The redirect target is not a valid URL",
-                        ErrorCategory::Validation,
-                        false,
-                    )
-                })?;
-                if current.scheme() == "https" && next.scheme() == "http" {
-                    return Err(fetch_error(
-                        "HTTPS_DOWNGRADE_BLOCKED",
-                        "HTTPS redirects to plain HTTP are not allowed",
-                        ErrorCategory::PolicyDenied,
-                        false,
-                    ));
-                }
-                current = validate_url(next.as_str())?;
+                current = resolve_redirect_target(&current, location)?;
                 redirect_chain.push(current.to_string());
                 continue;
             }
@@ -332,6 +316,26 @@ fn validate_url(raw_url: &str) -> Result<Url, VrtCError> {
     Ok(url)
 }
 
+fn resolve_redirect_target(current: &Url, location: &str) -> Result<Url, VrtCError> {
+    let next = current.join(location).map_err(|_| {
+        fetch_error(
+            "INVALID_REDIRECT_URL",
+            "The redirect target is not a valid URL",
+            ErrorCategory::Validation,
+            false,
+        )
+    })?;
+    if current.scheme() == "https" && next.scheme() == "http" {
+        return Err(fetch_error(
+            "HTTPS_DOWNGRADE_BLOCKED",
+            "HTTPS redirects to plain HTTP are not allowed",
+            ErrorCategory::PolicyDenied,
+            false,
+        ));
+    }
+    validate_url(next.as_str())
+}
+
 fn is_redirect(status: StatusCode) -> bool {
     matches!(
         status,
@@ -369,6 +373,7 @@ fn fetch_error(code: &str, message: &str, category: ErrorCategory, retryable: bo
 mod tests {
     use super::*;
     use std::fs;
+    use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
     use std::path::PathBuf;
     use std::process::{Child, Command, Stdio};
@@ -557,6 +562,81 @@ mod tests {
         request_from_test_server_with_identity(server, minimum, "localhost", true).await
     }
 
+    fn start_http_redirect_server() -> (SocketAddr, thread::JoinHandle<String>) {
+        let listener =
+            TcpListener::bind(("127.0.0.1", 0)).expect("test HTTP port should be available");
+        let address = listener
+            .local_addr()
+            .expect("test HTTP server address should be available");
+        let handle = thread::spawn(move || {
+            let (mut stream, _) = listener
+                .accept()
+                .expect("test HTTP server should receive one request");
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .expect("test HTTP read timeout should be configured");
+
+            let mut request = Vec::new();
+            let mut buffer = [0_u8; 1024];
+            loop {
+                match stream.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(read) => {
+                        request.extend_from_slice(&buffer[..read]);
+                        if request.windows(4).any(|window| window == &b"\r\n\r\n"[..]) {
+                            break;
+                        }
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(error) => panic!("test HTTP request could not be read: {error}"),
+                }
+            }
+
+            stream
+                .write_all(
+                    b"HTTP/1.1 302 Found\r\nLocation: /final\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                )
+                .expect("test HTTP redirect response should be written");
+            String::from_utf8_lossy(&request).into_owned()
+        });
+        (address, handle)
+    }
+
+    #[tokio::test]
+    async fn reqwest_client_does_not_automatically_follow_redirects() {
+        let (address, request_handle) = start_http_redirect_server();
+        let client = http_client_builder(
+            Duration::from_secs(2),
+            "VRTc-Fetcher-Redirect-Test/0.1",
+            "redirect.test",
+            address,
+            TlsMinimumVersion::Tls12,
+        )
+        .build()
+        .expect("test HTTP client should build");
+
+        let response = client
+            .get(format!("http://redirect.test:{}/start", address.port()))
+            .send()
+            .await
+            .expect("the initial redirect response should be returned");
+
+        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(
+            response
+                .headers()
+                .get(LOCATION)
+                .and_then(|value| value.to_str().ok()),
+            Some("/final")
+        );
+
+        let request = request_handle
+            .join()
+            .expect("test HTTP server thread should complete");
+        assert!(request.starts_with("GET /start HTTP/1.1"), "{request}");
+        assert!(!request.contains("GET /final"), "{request}");
+    }
+
     #[test]
     fn rejects_non_http_schemes_and_embedded_credentials() {
         assert!(validate_url("file:///etc/passwd").is_err());
@@ -567,6 +647,72 @@ mod tests {
     fn rejects_non_standard_ports() {
         assert!(validate_url("https://example.org:8443/").is_err());
         assert!(validate_url("http://example.org/").is_ok());
+    }
+
+    #[test]
+    fn resolves_relative_redirect_targets_against_the_current_url() {
+        let current = Url::parse("https://example.org/articles/current").unwrap();
+        let target = resolve_redirect_target(&current, "../next?lang=en").unwrap();
+
+        assert_eq!(target.as_str(), "https://example.org/next?lang=en");
+    }
+
+    #[test]
+    fn allows_cross_origin_http_to_https_redirects() {
+        let current = Url::parse("http://example.org/start").unwrap();
+        let target = resolve_redirect_target(&current, "https://cdn.example.net/assets").unwrap();
+
+        assert_eq!(target.as_str(), "https://cdn.example.net/assets");
+    }
+
+    #[test]
+    fn blocks_https_to_http_redirects() {
+        let current = Url::parse("https://example.org/start").unwrap();
+        let error = resolve_redirect_target(&current, "http://example.org/next").unwrap_err();
+
+        assert_eq!(error.code, "HTTPS_DOWNGRADE_BLOCKED");
+    }
+
+    #[test]
+    fn rejects_unsafe_redirect_targets() {
+        let current = Url::parse("https://example.org/start").unwrap();
+        let cases = [
+            ("file:///etc/passwd", "UNSUPPORTED_FETCH_URL"),
+            (
+                "https://user:secret@example.org/private",
+                "URL_CREDENTIALS_NOT_ALLOWED",
+            ),
+            ("https://example.org:8443/private", "FETCH_PORT_NOT_ALLOWED"),
+        ];
+
+        for (location, expected_code) in cases {
+            let error = resolve_redirect_target(&current, location).unwrap_err();
+            assert_eq!(error.code, expected_code, "location: {location}");
+        }
+
+        let error = resolve_redirect_target(&current, "http://[::1").unwrap_err();
+        assert_eq!(error.code, "INVALID_REDIRECT_URL");
+    }
+
+    #[test]
+    fn recognizes_only_supported_redirect_status_codes() {
+        for status in [
+            StatusCode::MOVED_PERMANENTLY,
+            StatusCode::FOUND,
+            StatusCode::SEE_OTHER,
+            StatusCode::TEMPORARY_REDIRECT,
+            StatusCode::PERMANENT_REDIRECT,
+        ] {
+            assert!(is_redirect(status), "status: {status}");
+        }
+
+        for status in [
+            StatusCode::OK,
+            StatusCode::BAD_REQUEST,
+            StatusCode::NOT_FOUND,
+        ] {
+            assert!(!is_redirect(status), "status: {status}");
+        }
     }
 
     #[test]

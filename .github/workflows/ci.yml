@@ -87,6 +87,7 @@ jobs:
           test -s docs/specifications/m33-fetcher-tls-minimum-enforcement.md
           test -s docs/specifications/m34-fetcher-tls-handshake-integration-tests.md
           test -s docs/specifications/m35-fetcher-certificate-verification-tests.md
+          test -s docs/specifications/m36-fetcher-redirect-validation.md
           test -s sdks/typescript/src/index.ts
           test -s sdks/python/src/vrtc_sdk/client.py
 
