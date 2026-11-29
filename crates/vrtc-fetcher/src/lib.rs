@@ -623,7 +623,10 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::FOUND);
         assert_eq!(
-            response.headers().get(LOCATION).and_then(|value| value.to_str().ok()),
+            response
+                .headers()
+                .get(LOCATION)
+                .and_then(|value| value.to_str().ok()),
             Some("/final")
         );
 
@@ -657,8 +660,7 @@ mod tests {
     #[test]
     fn allows_cross_origin_http_to_https_redirects() {
         let current = Url::parse("http://example.org/start").unwrap();
-        let target =
-            resolve_redirect_target(&current, "https://cdn.example.net/assets").unwrap();
+        let target = resolve_redirect_target(&current, "https://cdn.example.net/assets").unwrap();
 
         assert_eq!(target.as_str(), "https://cdn.example.net/assets");
     }
@@ -704,7 +706,11 @@ mod tests {
             assert!(is_redirect(status), "status: {status}");
         }
 
-        for status in [StatusCode::OK, StatusCode::BAD_REQUEST, StatusCode::NOT_FOUND] {
+        for status in [
+            StatusCode::OK,
+            StatusCode::BAD_REQUEST,
+            StatusCode::NOT_FOUND,
+        ] {
             assert!(!is_redirect(status), "status: {status}");
         }
     }
