@@ -1,6 +1,6 @@
 # M35 — Fetcher Certificate & Hostname Verification Tests
 
-**Status:** Implemented; CI verification pending  
+**Status:** Implemented  
 **Engines:** `engine.vrtc.fetcher`, `engine.vrtc.network`  
 **Parent boundary:** M23 Network Infrastructure, M33 Fetcher TLS Minimum Enforcement, and M34 Fetcher TLS Handshake Integration Tests
 
