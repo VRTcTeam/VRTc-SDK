@@ -303,3 +303,8 @@ The Fetcher TLS integration tests also verify that a server certificate signed b
 ## Fetcher Redirect Target Validation (M36)
 
 The Fetcher now resolves each `Location` value through a dedicated validation path before advancing to the next request hop. Relative targets are resolved against the current URL; unsupported schemes, embedded credentials, non-standard ports, malformed targets, and HTTPS-to-HTTP downgrades are rejected. HTTP-to-HTTPS and valid cross-origin redirects remain supported. Reqwest automatic redirects stay disabled, so the Fetcher retains control of each hop and repeats route planning, public-address DNS validation/pinning, and TLS policy application before issuing the next request. Tests cover target validation and confirm the shared client builder returns a redirect response without following it automatically. The loopback test exercises the private client builder only; it does not weaken or bypass the production Fetcher's public-address policy. See [M36 Fetcher Redirect Target Validation](docs/specifications/m36-fetcher-redirect-validation.md).
+
+
+## Repository Environment File Hygiene (M37)
+
+The repository check now rejects tracked `.env` and `.env.*` files, while allowing the explicit `.env.example` and `.env.template` sample filenames. The tracked root `.env` file was removed from the current tree; existing `.gitignore` rules continue to exclude local environment files. Removing the current copy does not rewrite earlier Git history. See [M37 Repository Environment File Hygiene](docs/specifications/m37-repository-env-file-hygiene.md).
