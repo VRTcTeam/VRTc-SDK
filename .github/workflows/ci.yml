@@ -27,148 +27,19 @@ jobs:
         run: |
           set -euo pipefail
           test -s README.md
-          tracked_env_files="$(git ls-files | grep -E '(^|/)\\.env($|\\.)' | grep -Ev '(^|/)\\.env\\.(example|template)          grep -q "VRTc" README.md
-          test -s docs/specifications/m1-core-contracts-and-registry.md
-          test -s docs/specifications/m2-runtime-integration.md
-          grep -q "EngineDescriptor" docs/specifications/m1-core-contracts-and-registry.md
-          grep -q "ProviderDescriptor" docs/specifications/m1-core-contracts-and-registry.md
-          test -s crates/vrtc-core/src/lib.rs
-          test -s crates/vrtc-registry/src/lib.rs
-          test -s crates/vrtc-search/src/lib.rs
-          test -s crates/vrtc-frontier/src/lib.rs
-          test -s crates/vrtc-fetcher/src/lib.rs
-          test -s crates/vrtc-extract/src/lib.rs
-          test -s crates/vrtc-index/src/lib.rs
-          test -s crates/vrtc-retrieval/src/lib.rs
-          test -s crates/vrtc-feedback/src/lib.rs
-          test -s crates/vrtc-crawler/src/lib.rs
-          test -s crates/vrtc-delta/src/lib.rs
-          test -s crates/vrtc-evidence/src/lib.rs
-          test -s crates/vrtc-storage/src/lib.rs
-          test -s crates/vrtc-queue/src/lib.rs
-          test -s crates/vrtc-research/src/lib.rs
-          test -s crates/vrtc-observability/src/lib.rs
-          test -s crates/vrtc-policy/src/lib.rs
-          test -s crates/vrtc-archive/src/lib.rs
-          test -s crates/vrtc-browser/src/lib.rs
-          test -s crates/vrtc-network/src/lib.rs
-          test -s crates/vrtc-runtime/src/lib.rs
-          test -s crates/vrtc-api/src/lib.rs
-          test -s crates/vrtc-provider-geekflare/src/lib.rs
-          test -s docs/specifications/geekflare-search-provider.md
-          test -s docs/specifications/m3-search-engine.md
-          test -s docs/specifications/m4-http-api.md
-          test -s docs/specifications/m7-native-http-fetcher.md
-          test -s docs/specifications/m8-native-html-extraction.md
-          test -s docs/specifications/m9-native-document-index.md
-          test -s docs/specifications/m10-native-hybrid-retrieval.md
-          test -s docs/specifications/m11-native-human-feedback.md
-          test -s docs/specifications/m12-native-metasearch.md
-          test -s docs/specifications/m13-native-crawler-orchestration.md
-          test -s docs/specifications/m14-native-delta-versioning.md
-          test -s docs/specifications/m15-native-evidence-verification.md
-          test -s docs/specifications/m16-native-storage-engine.md
-          test -s docs/specifications/m17-native-job-queue.md
-          test -s docs/specifications/m18-native-research-planner.md
-          test -s docs/specifications/m19-native-observability.md
-          test -s docs/specifications/m20-native-security-policy.md
-          test -s docs/specifications/m21-native-web-archive.md
-          test -s docs/specifications/m22-native-browser-rendering.md
-          test -s docs/specifications/m23-native-network-infrastructure.md
-          test -s docs/specifications/m24-fetcher-network-integration.md
-          test -s docs/specifications/m25-technology-provider-research-framework.md
-          test -s docs/specifications/m26-browser-engine-abstraction.md
-          test -s docs/specifications/m27-browser-render-capacity.md
-          test -s docs/specifications/m28-browser-cleanup-deadlines.md
-          test -s docs/specifications/m29-browser-operation-deadline.md
-          test -s docs/specifications/m30-browser-cancellation-supervision.md
-          test -s docs/specifications/m31-chromium-process-reaping.md
-          test -s docs/specifications/m32-browser-supervisor-shutdown.md
-          test -s docs/specifications/m33-fetcher-tls-minimum-enforcement.md
-          test -s docs/specifications/m34-fetcher-tls-handshake-integration-tests.md
-          test -s docs/specifications/m35-fetcher-certificate-verification-tests.md
-          test -s docs/specifications/m36-fetcher-redirect-validation.md
-          test -s docs/specifications/m37-repository-env-file-hygiene.md
-          test -s sdks/typescript/src/index.ts
-          test -s sdks/python/src/vrtc_sdk/client.py
-
-      - name: Check committed whitespace
-        run: git diff-tree --check HEAD
-
-  rust-workspace:
-    name: Rust workspace
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Install stable Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
-
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-
-      - name: Run Clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-
-      - name: Verify OpenSSL test prerequisite
-        run: openssl version
-
-      - name: Run tests
-        run: cargo test --workspace --all-features
-
-  typescript-sdk:
-    name: TypeScript SDK
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: sdks/typescript
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
-
-      - name: Type-check SDK
-        run: npm run typecheck
-
-  python-sdk:
-    name: Python SDK
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: sdks/python
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install SDK package
-        run: python -m pip install --no-deps -e .
-
-      - name: Compile package
-        run: python -m compileall -q src
-
-      - name: Run SDK unit tests
-        run: python -m unittest discover -s tests -v
- || true)"
-          if [[ -n "${tracked_env_files}" ]]; then
-            printf 'Tracked environment files are not allowed:\\n%s\\n' "${tracked_env_files}" >&2
+          tracked_env_files="$(git ls-files | while IFS= read -r path; do
+            name="${path##*/}"
+            case "$name" in
+              .env|.env.*)
+                case "$name" in
+                  .env.example|.env.template) ;;
+                  *) printf '%s\n' "$path" ;;
+                esac
+                ;;
+            esac
+          done)"
+          if [[ -n "$tracked_env_files" ]]; then
+            printf 'Tracked environment files are not allowed:\n%s\n' "$tracked_env_files" >&2
             exit 1
           fi
           grep -q "VRTc" README.md
@@ -232,6 +103,7 @@ jobs:
           test -s docs/specifications/m34-fetcher-tls-handshake-integration-tests.md
           test -s docs/specifications/m35-fetcher-certificate-verification-tests.md
           test -s docs/specifications/m36-fetcher-redirect-validation.md
+          test -s docs/specifications/m37-repository-env-file-hygiene.md
           test -s sdks/typescript/src/index.ts
           test -s sdks/python/src/vrtc_sdk/client.py
 
