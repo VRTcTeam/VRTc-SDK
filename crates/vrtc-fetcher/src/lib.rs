@@ -244,11 +244,8 @@ impl FetchEngine {
                             false,
                         )
                     })?;
-                current = resolve_redirect_target_with_port_policy(
-                    &current,
-                    location,
-                    port_policy,
-                )?;
+                current =
+                    resolve_redirect_target_with_port_policy(&current, location, port_policy)?;
                 redirect_chain.push(current.to_string());
                 continue;
             }
