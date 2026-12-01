@@ -308,3 +308,8 @@ The Fetcher now resolves each `Location` value through a dedicated validation pa
 ## Repository Environment File Hygiene (M37)
 
 The repository check now rejects tracked `.env` and `.env.*` files, while allowing the explicit `.env.example` and `.env.template` sample filenames. The tracked root `.env` file was removed from the current tree; existing `.gitignore` rules continue to exclude local environment files. Removing the current copy does not rewrite earlier Git history. See [M37 Repository Environment File Hygiene](docs/specifications/m37-repository-env-file-hygiene.md).
+
+
+## Fetcher Per-Hop Network Policy Integration Tests (M38)
+
+The Fetcher now has deterministic local integration coverage proving that every redirect hop is independently route-planned, resolved through the network-policy boundary, pinned to the validated address, and built with the selected TLS minimum. A rejected second-hop DNS policy stops the chain before a request is sent to that destination. The Network Engine's whole-answer-set validator also has a regression test proving that a mixed public/private DNS result is rejected rather than partially accepted. The Fetcher test seam is private, uses loopback-only servers and an ephemeral test port, and does not alter production URL-port restrictions or public-address enforcement. See [M38 Fetcher Per-Hop Network Policy Tests](docs/specifications/m38-fetcher-per-hop-network-policy-tests.md).
