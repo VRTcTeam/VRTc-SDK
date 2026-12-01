@@ -56,6 +56,21 @@ pub struct FetchEngine {
     network: Arc<NetworkEngine>,
 }
 
+#[derive(Clone, Copy, Default)]
+struct FetchPortPolicy {
+    #[cfg(test)]
+    test_port: Option<u16>,
+}
+
+impl FetchPortPolicy {
+    #[cfg(test)]
+    fn allow_test_port(port: u16) -> Self {
+        Self {
+            test_port: Some(port),
+        }
+    }
+}
+
 trait FetchNetworkPolicy: Sync {
     fn plan_route(&self, raw_url: &str) -> Result<NetworkRoute, VrtCError>;
 
@@ -146,7 +161,7 @@ impl FetchEngine {
 
     /// Fetch one public HTTP(S) resource with bounded redirects and body size.
     pub async fn fetch(&self, raw_url: &str) -> Result<FetchResponse, VrtCError> {
-        self.fetch_with_policy(raw_url, self.network.as_ref(), None)
+        self.fetch_with_policy(raw_url, self.network.as_ref(), FetchPortPolicy::default())
             .await
     }
 
@@ -154,9 +169,9 @@ impl FetchEngine {
         &self,
         raw_url: &str,
         network: &P,
-        additional_allowed_port: Option<u16>,
+        port_policy: FetchPortPolicy,
     ) -> Result<FetchResponse, VrtCError> {
-        let requested = validate_url_with_allowed_port(raw_url, additional_allowed_port)?;
+        let requested = validate_url_with_port_policy(raw_url, port_policy)?;
         let requested_url = requested.to_string();
         let mut current = requested;
         let mut redirect_chain = Vec::new();
@@ -229,10 +244,10 @@ impl FetchEngine {
                             false,
                         )
                     })?;
-                current = resolve_redirect_target_with_allowed_port(
+                current = resolve_redirect_target_with_port_policy(
                     &current,
                     location,
-                    additional_allowed_port,
+                    port_policy,
                 )?;
                 redirect_chain.push(current.to_string());
                 continue;
@@ -326,12 +341,12 @@ fn reqwest_tls_version(minimum: TlsMinimumVersion) -> reqwest::tls::Version {
 
 #[cfg(test)]
 fn validate_url(raw_url: &str) -> Result<Url, VrtCError> {
-    validate_url_with_allowed_port(raw_url, None)
+    validate_url_with_port_policy(raw_url, FetchPortPolicy::default())
 }
 
-fn validate_url_with_allowed_port(
+fn validate_url_with_port_policy(
     raw_url: &str,
-    additional_allowed_port: Option<u16>,
+    _port_policy: FetchPortPolicy,
 ) -> Result<Url, VrtCError> {
     let url = Url::parse(raw_url).map_err(|_| {
         fetch_error(
@@ -358,7 +373,12 @@ fn validate_url_with_allowed_port(
         ));
     }
     let standard_port = matches!(url.port_or_known_default(), Some(80 | 443));
-    let test_port = additional_allowed_port.is_some_and(|port| url.port() == Some(port));
+    #[cfg(test)]
+    let test_port = _port_policy
+        .test_port
+        .is_some_and(|port| url.port() == Some(port));
+    #[cfg(not(test))]
+    let test_port = false;
     if !standard_port && !test_port {
         return Err(fetch_error(
             "FETCH_PORT_NOT_ALLOWED",
@@ -372,13 +392,13 @@ fn validate_url_with_allowed_port(
 
 #[cfg(test)]
 fn resolve_redirect_target(current: &Url, location: &str) -> Result<Url, VrtCError> {
-    resolve_redirect_target_with_allowed_port(current, location, None)
+    resolve_redirect_target_with_port_policy(current, location, FetchPortPolicy::default())
 }
 
-fn resolve_redirect_target_with_allowed_port(
+fn resolve_redirect_target_with_port_policy(
     current: &Url,
     location: &str,
-    additional_allowed_port: Option<u16>,
+    port_policy: FetchPortPolicy,
 ) -> Result<Url, VrtCError> {
     let next = current.join(location).map_err(|_| {
         fetch_error(
@@ -396,7 +416,7 @@ fn resolve_redirect_target_with_allowed_port(
             false,
         ));
     }
-    validate_url_with_allowed_port(next.as_str(), additional_allowed_port)
+    validate_url_with_port_policy(next.as_str(), port_policy)
 }
 
 fn is_redirect(status: StatusCode) -> bool {
@@ -986,7 +1006,7 @@ mod tests {
         let fetcher = FetchEngine::new(FetchConfig::default()).unwrap();
 
         let response = fetcher
-            .fetch_with_policy(&start_url, &policy, Some(port))
+            .fetch_with_policy(&start_url, &policy, FetchPortPolicy::allow_test_port(port))
             .await
             .expect("both redirect hops should pass the test network policy");
 
@@ -1042,7 +1062,7 @@ mod tests {
         let fetcher = FetchEngine::new(FetchConfig::default()).unwrap();
 
         let error = fetcher
-            .fetch_with_policy(&start_url, &policy, Some(port))
+            .fetch_with_policy(&start_url, &policy, FetchPortPolicy::allow_test_port(port))
             .await
             .expect_err("the rejected second hop must fail closed");
 
