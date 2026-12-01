@@ -6,6 +6,7 @@
 //! controls; those concerns belong to separate VRTc engines.
 
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -58,11 +59,11 @@ pub struct FetchEngine {
 trait FetchNetworkPolicy: Sync {
     fn plan_route(&self, raw_url: &str) -> Result<NetworkRoute, VrtCError>;
 
-    async fn resolve_public(
-        &self,
-        hostname: &str,
+    fn resolve_public<'a>(
+        &'a self,
+        hostname: &'a str,
         port: u16,
-    ) -> Result<DnsResolution, VrtCError>;
+    ) -> impl Future<Output = Result<DnsResolution, VrtCError>> + Send + 'a;
 }
 
 impl FetchNetworkPolicy for NetworkEngine {
@@ -70,12 +71,12 @@ impl FetchNetworkPolicy for NetworkEngine {
         NetworkEngine::plan_route(self, raw_url)
     }
 
-    async fn resolve_public(
-        &self,
-        hostname: &str,
+    fn resolve_public<'a>(
+        &'a self,
+        hostname: &'a str,
         port: u16,
-    ) -> Result<DnsResolution, VrtCError> {
-        NetworkEngine::resolve_public(self, hostname, port).await
+    ) -> impl Future<Output = Result<DnsResolution, VrtCError>> + Send + 'a {
+        NetworkEngine::resolve_public(self, hostname, port)
     }
 }
 
@@ -323,6 +324,7 @@ fn reqwest_tls_version(minimum: TlsMinimumVersion) -> reqwest::tls::Version {
     }
 }
 
+#[cfg(test)]
 fn validate_url(raw_url: &str) -> Result<Url, VrtCError> {
     validate_url_with_allowed_port(raw_url, None)
 }
@@ -368,6 +370,7 @@ fn validate_url_with_allowed_port(
     Ok(url)
 }
 
+#[cfg(test)]
 fn resolve_redirect_target(current: &Url, location: &str) -> Result<Url, VrtCError> {
     resolve_redirect_target_with_allowed_port(current, location, None)
 }
@@ -660,28 +663,30 @@ mod tests {
             })
         }
 
-        async fn resolve_public(
-            &self,
-            hostname: &str,
+        fn resolve_public<'a>(
+            &'a self,
+            hostname: &'a str,
             port: u16,
-        ) -> Result<DnsResolution, VrtCError> {
-            self.resolutions
-                .lock()
-                .unwrap()
-                .push((hostname.to_owned(), port));
-            if self.blocked_host.as_deref() == Some(hostname) {
-                return Err(fetch_error(
-                    "DNS_NON_PUBLIC_ADDRESS_BLOCKED",
-                    "The test network policy rejected a non-public DNS answer set",
-                    ErrorCategory::PolicyDenied,
-                    false,
-                ));
+        ) -> impl Future<Output = Result<DnsResolution, VrtCError>> + Send + 'a {
+            async move {
+                self.resolutions
+                    .lock()
+                    .unwrap()
+                    .push((hostname.to_owned(), port));
+                if self.blocked_host.as_deref() == Some(hostname) {
+                    return Err(fetch_error(
+                        "DNS_NON_PUBLIC_ADDRESS_BLOCKED",
+                        "The test network policy rejected a non-public DNS answer set",
+                        ErrorCategory::PolicyDenied,
+                        false,
+                    ));
+                }
+                Ok(DnsResolution {
+                    hostname: hostname.to_ascii_lowercase(),
+                    port,
+                    addresses: vec![self.address],
+                })
             }
-            Ok(DnsResolution {
-                hostname: hostname.to_ascii_lowercase(),
-                port,
-                addresses: vec![self.address],
-            })
         }
     }
 
@@ -991,7 +996,7 @@ mod tests {
         assert_eq!(response.status, StatusCode::OK.as_u16());
         assert_eq!(response.final_url, final_url);
         assert_eq!(response.redirect_chain, vec![final_url.clone()]);
-        assert_eq!(response.body, b"ok");
+        assert_eq!(response.body.as_slice(), b"ok");
 
         let requests = server.join().expect("test server should complete");
         assert!(requests[0].starts_with("GET /start HTTP/1.1"), "{requests:?}");
