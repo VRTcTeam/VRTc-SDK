@@ -14,7 +14,8 @@ The Fetcher already performs route planning, public DNS resolution, address pinn
 - Keep the public FetchEngine constructors and public API unchanged.
 - Exercise the real Fetcher request loop with a test-only recording policy and loopback HTTP servers.
 - Assert that both the initial destination and a cross-origin redirect destination receive independent route-planning and public-resolution calls.
-- Assert that the reqwest client for each hop is built with the address returned by that hop's policy resolution and the route's TLS minimum.
+- Assert that each hop's client connects to the address returned by that hop's policy resolution: the test uses synthetic hostnames that resolve only through the private test policy to a loopback server, and verifies both requests complete.
+- Keep the route TLS minimum wired into each hop's client builder. TLS negotiation behavior is covered by the M34 local handshake tests; M38 does not separately test a TLS-version transition across multiple redirect hops.
 - Assert that a second-hop policy rejection stops the chain before a request is sent to the rejected destination.
 - Extract the Network Engine's whole-answer-set public-address check into one helper used by both configured public DNS resolution and the Fetcher's strict resolve_public entry point; test that a mixed public/private DNS answer set is rejected.
 
@@ -37,6 +38,7 @@ The test-only additional port allowance is passed only to a private Fetcher help
 4. The Network Engine rejects a mixed public/private DNS answer set as a whole.
 5. Existing Fetcher URL validation, redirect, TLS, certificate, hostname, and body-limit tests remain intact.
 6. Formatting, Clippy, workspace tests, and repository/specification checks pass.
+7. Documentation distinguishes the per-hop TLS configuration path from the separate M34 TLS handshake verification; M38 does not claim a multi-hop TLS transition test.
 
 ## Verification
 
