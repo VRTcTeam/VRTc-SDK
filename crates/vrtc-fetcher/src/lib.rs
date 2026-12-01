@@ -663,30 +663,28 @@ mod tests {
             })
         }
 
-        fn resolve_public<'a>(
-            &'a self,
-            hostname: &'a str,
+        async fn resolve_public(
+            &self,
+            hostname: &str,
             port: u16,
-        ) -> impl Future<Output = Result<DnsResolution, VrtCError>> + Send + 'a {
-            async move {
-                self.resolutions
-                    .lock()
-                    .unwrap()
-                    .push((hostname.to_owned(), port));
-                if self.blocked_host.as_deref() == Some(hostname) {
-                    return Err(fetch_error(
-                        "DNS_NON_PUBLIC_ADDRESS_BLOCKED",
-                        "The test network policy rejected a non-public DNS answer set",
-                        ErrorCategory::PolicyDenied,
-                        false,
-                    ));
-                }
-                Ok(DnsResolution {
-                    hostname: hostname.to_ascii_lowercase(),
-                    port,
-                    addresses: vec![self.address],
-                })
+        ) -> Result<DnsResolution, VrtCError> {
+            self.resolutions
+                .lock()
+                .unwrap()
+                .push((hostname.to_owned(), port));
+            if self.blocked_host.as_deref() == Some(hostname) {
+                return Err(fetch_error(
+                    "DNS_NON_PUBLIC_ADDRESS_BLOCKED",
+                    "The test network policy rejected a non-public DNS answer set",
+                    ErrorCategory::PolicyDenied,
+                    false,
+                ));
             }
+            Ok(DnsResolution {
+                hostname: hostname.to_ascii_lowercase(),
+                port,
+                addresses: vec![self.address],
+            })
         }
     }
 
