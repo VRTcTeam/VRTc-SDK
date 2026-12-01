@@ -172,14 +172,8 @@ impl NetworkEngine {
                 ErrorCategory::NotFound,
             ));
         }
-        if self.config.require_public_addresses
-            && addresses.iter().any(|address| !is_public_ip(address.ip()))
-        {
-            return Err(network_error(
-                "DNS_NON_PUBLIC_ADDRESS_BLOCKED",
-                "DNS returned a non-public address; the entire answer set was rejected",
-                ErrorCategory::PolicyDenied,
-            ));
+        if self.config.require_public_addresses {
+            validate_public_address_set(&addresses)?;
         }
         Ok(DnsResolution {
             hostname: hostname.to_ascii_lowercase(),
@@ -196,17 +190,7 @@ impl NetworkEngine {
         port: u16,
     ) -> Result<DnsResolution, VrtCError> {
         let resolution = self.resolve(hostname, port).await?;
-        if resolution
-            .addresses
-            .iter()
-            .any(|address| !is_public_ip(address.ip()))
-        {
-            return Err(network_error(
-                "DNS_NON_PUBLIC_ADDRESS_BLOCKED",
-                "The HTTP Fetcher requires every resolved address to be publicly routable",
-                ErrorCategory::PolicyDenied,
-            ));
-        }
+        validate_public_address_set(&resolution.addresses)?;
         Ok(resolution)
     }
 
@@ -290,6 +274,17 @@ fn host_matches(host: &str, rule: &str) -> bool {
         || host
             .strip_suffix(&rule)
             .is_some_and(|prefix| prefix.ends_with('.'))
+}
+
+fn validate_public_address_set(addresses: &[SocketAddr]) -> Result<(), VrtCError> {
+    if addresses.iter().any(|address| !is_public_ip(address.ip())) {
+        return Err(network_error(
+            "DNS_NON_PUBLIC_ADDRESS_BLOCKED",
+            "The entire DNS answer set must contain only publicly routable addresses",
+            ErrorCategory::PolicyDenied,
+        ));
+    }
+    Ok(())
 }
 
 fn is_public_ip(ip: IpAddr) -> bool {
@@ -398,6 +393,16 @@ mod tests {
             assert!(!is_public_ip(address.parse().unwrap()), "{address}");
         }
         assert!(is_public_ip("8.8.8.8".parse().unwrap()));
+    }
+
+    #[test]
+    fn mixed_public_and_private_dns_answers_are_rejected_as_a_whole() {
+        let public = "8.8.8.8:443".parse::<SocketAddr>().unwrap();
+        let private = "127.0.0.1:443".parse::<SocketAddr>().unwrap();
+
+        assert!(validate_public_address_set(&[public]).is_ok());
+        let error = validate_public_address_set(&[public, private]).unwrap_err();
+        assert_eq!(error.code, "DNS_NON_PUBLIC_ADDRESS_BLOCKED");
     }
 
     #[test]
