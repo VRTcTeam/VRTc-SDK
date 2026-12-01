@@ -731,8 +731,7 @@ mod tests {
                         "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                     )
                 } else {
-                    "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
-                        .to_owned()
+                    "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_owned()
                 };
                 stream
                     .write_all(response.as_bytes())
@@ -999,8 +998,14 @@ mod tests {
         assert_eq!(response.body.as_slice(), b"ok");
 
         let requests = server.join().expect("test server should complete");
-        assert!(requests[0].starts_with("GET /start HTTP/1.1"), "{requests:?}");
-        assert!(requests[1].starts_with("GET /final HTTP/1.1"), "{requests:?}");
+        assert!(
+            requests[0].starts_with("GET /start HTTP/1.1"),
+            "{requests:?}"
+        );
+        assert!(
+            requests[1].starts_with("GET /final HTTP/1.1"),
+            "{requests:?}"
+        );
         assert_eq!(policy.route_targets(), vec![start_url, final_url]);
         assert_eq!(
             policy.resolutions(),
