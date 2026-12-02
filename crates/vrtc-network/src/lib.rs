@@ -312,26 +312,23 @@ fn is_public_ip(ip: IpAddr) -> bool {
         }
         IpAddr::V6(ip) => {
             let s = ip.segments();
-            let in_ietf_protocol_assignments =
-                s[0] == 0x2001 && (s[1] & 0xfe00) == 0;
+            let in_ietf_protocol_assignments = s[0] == 0x2001 && (s[1] & 0xfe00) == 0;
             // RFC 6890 says the enclosing 2001::/23 block is non-global
             // unless a more-specific IANA allocation explicitly permits it.
-            let globally_reachable_ietf_allocation =
-                (s[0] == 0x2001
-                    && s[1] == 0x0001
-                    && s[2] == 0
-                    && s[3] == 0
-                    && s[4] == 0
-                    && s[5] == 0
-                    && s[6] == 0
-                    && matches!(s[7], 1 | 2 | 3))
-                    || (s[0] == 0x2001 && s[1] == 0x0003)
-                    || (s[0] == 0x2001 && s[1] == 0x0004 && s[2] == 0x0112)
-                    || (s[0] == 0x2001 && (s[1] & 0xfff0) == 0x0020)
-                    || (s[0] == 0x2001 && (s[1] & 0xfff0) == 0x0030);
-            let non_global_special_purpose =
-                (in_ietf_protocol_assignments && !globally_reachable_ietf_allocation)
-                    // 6to4 has no affirmative global-reachability classification.
+            let globally_reachable_ietf_allocation = (s[0] == 0x2001
+                && s[1] == 0x0001
+                && s[2] == 0
+                && s[3] == 0
+                && s[4] == 0
+                && s[5] == 0
+                && s[6] == 0
+                && matches!(s[7], 1 | 2 | 3))
+                || (s[0] == 0x2001 && s[1] == 0x0003)
+                || (s[0] == 0x2001 && s[1] == 0x0004 && s[2] == 0x0112)
+                || (s[0] == 0x2001 && (s[1] & 0xfff0) == 0x0020)
+                || (s[0] == 0x2001 && (s[1] & 0xfff0) == 0x0030);
+            let non_global_special_purpose = (in_ietf_protocol_assignments && !globally_reachable_ietf_allocation)
+                // 6to4 has no affirmative global-reachability classification.
                     || s[0] == 0x2002
                     // Documentation prefix 3fff::/20 (RFC 9637).
                     || (s[0] == 0x3fff && (s[1] & 0xf000) == 0)
