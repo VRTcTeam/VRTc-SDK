@@ -301,16 +301,50 @@ fn is_public_ip(ip: IpAddr) -> bool {
                 || o[0] == 0
                 || o[0] >= 240
                 || (o[0] == 100 && (o[1] & 0xc0) == 64)
-                || (o[0] == 192 && o[1] == 0)
+                // IANA's 192.0.0.0/24 assignments are non-global except .9 and .10.
+                || (o[0] == 192
+                    && o[1] == 0
+                    && o[2] == 0
+                    && !matches!(o[3], 9 | 10))
+                // Deprecated 6to4 relay space is not globally reachable.
+                || (o[0] == 192 && o[1] == 88 && o[2] == 99)
                 || (o[0] == 198 && matches!(o[1], 18 | 19)))
         }
         IpAddr::V6(ip) => {
             let s = ip.segments();
+            let in_ietf_protocol_assignments =
+                s[0] == 0x2001 && (s[1] & 0xfe00) == 0;
+            // RFC 6890 says the enclosing 2001::/23 block is non-global
+            // unless a more-specific IANA allocation explicitly permits it.
+            let globally_reachable_ietf_allocation =
+                (s[0] == 0x2001
+                    && s[1] == 0x0001
+                    && s[2] == 0
+                    && s[3] == 0
+                    && s[4] == 0
+                    && s[5] == 0
+                    && s[6] == 0
+                    && matches!(s[7], 1 | 2 | 3))
+                    || (s[0] == 0x2001 && s[1] == 0x0003)
+                    || (s[0] == 0x2001 && s[1] == 0x0004 && s[2] == 0x0112)
+                    || (s[0] == 0x2001 && (s[1] & 0xfff0) == 0x0020)
+                    || (s[0] == 0x2001 && (s[1] & 0xfff0) == 0x0030);
+            let non_global_special_purpose =
+                (in_ietf_protocol_assignments && !globally_reachable_ietf_allocation)
+                    // 6to4 has no affirmative global-reachability classification.
+                    || s[0] == 0x2002
+                    // Documentation prefix 3fff::/20 (RFC 9637).
+                    || (s[0] == 0x3fff && (s[1] & 0xf000) == 0)
+                    // Segment Routing SIDs 5f00::/16 are not globally reachable.
+                    || s[0] == 0x5f00
+                    // Documentation prefix 2001:db8::/32.
+                    || (s[0] == 0x2001 && s[1] == 0x0db8);
+
             (s[0] & 0xe000 == 0x2000)
                 && !ip.is_loopback()
                 && !ip.is_unspecified()
                 && !ip.is_multicast()
-                && !(s[0] == 0x2001 && s[1] == 0x0db8)
+                && !non_global_special_purpose
         }
     }
 }
@@ -393,6 +427,53 @@ mod tests {
             assert!(!is_public_ip(address.parse().unwrap()), "{address}");
         }
         assert!(is_public_ip("8.8.8.8".parse().unwrap()));
+    }
+
+    #[test]
+    fn public_address_policy_rejects_iana_non_global_special_purpose_ranges() {
+        for address in [
+            "192.0.0.1",
+            "192.0.0.8",
+            "192.88.99.1",
+            "2001::1",
+            "2001:1::4",
+            "2001:2::1",
+            "2001:10::1",
+            "2002:c000:0201::1",
+            "3fff::1",
+            "3fff:0fff:ffff::1",
+            "5f00::1",
+        ] {
+            assert!(
+                !is_public_ip(address.parse().unwrap()),
+                "{address} must not be treated as globally reachable"
+            );
+        }
+    }
+
+    #[test]
+    fn public_address_policy_preserves_globally_reachable_specific_allocations() {
+        for address in [
+            "192.0.0.9",
+            "192.0.0.10",
+            "192.0.1.1",
+            "192.88.98.1",
+            "192.88.100.1",
+            "2001:1::1",
+            "2001:1::2",
+            "2001:1::3",
+            "2001:3::1",
+            "2001:4:112::1",
+            "2001:20::1",
+            "2001:30::1",
+            "3fff:1000::1",
+            "5f01::1",
+        ] {
+            assert!(
+                is_public_ip(address.parse().unwrap()),
+                "{address} is outside the filtered special-purpose allocations"
+            );
+        }
     }
 
     #[test]
