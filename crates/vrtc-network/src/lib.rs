@@ -328,7 +328,7 @@ fn is_public_ip(ip: IpAddr) -> bool {
                 || (s[0] == 0x2001 && (s[1] & 0xfff0) == 0x0020)
                 || (s[0] == 0x2001 && (s[1] & 0xfff0) == 0x0030);
             let non_global_special_purpose = (in_ietf_protocol_assignments && !globally_reachable_ietf_allocation)
-                // 6to4 has no affirmative global-reachability classification.
+                    // 6to4 has no affirmative global-reachability classification.
                     || s[0] == 0x2002
                     // Documentation prefix 3fff::/20 (RFC 9637).
                     || (s[0] == 0x3fff && (s[1] & 0xf000) == 0)
