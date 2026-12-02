@@ -332,8 +332,6 @@ fn is_public_ip(ip: IpAddr) -> bool {
                     || s[0] == 0x2002
                     // Documentation prefix 3fff::/20 (RFC 9637).
                     || (s[0] == 0x3fff && (s[1] & 0xf000) == 0)
-                    // Segment Routing SIDs 5f00::/16 are not globally reachable.
-                    || s[0] == 0x5f00
                     // Documentation prefix 2001:db8::/32.
                     || (s[0] == 0x2001 && s[1] == 0x0db8);
 
@@ -464,7 +462,7 @@ mod tests {
             "2001:20::1",
             "2001:30::1",
             "3fff:1000::1",
-            "5f01::1",
+            "2001:200::1",
         ] {
             assert!(
                 is_public_ip(address.parse().unwrap()),
