@@ -17,7 +17,7 @@ The classifier is used by the Network Engine's whole-answer-set DNS validation. 
 - Reject deprecated 192.88.99.0/24 6to4 relay space.
 - Treat 2001::/23 as non-global unless an explicit more-specific IANA allocation marks the destination globally reachable. Preserve the listed allocations: 2001:1::1/128, 2001:1::2/128, 2001:1::3/128, 2001:3::/32, 2001:4:112::/48, 2001:20::/28, and 2001:30::/28.
 - Reject the 2002::/16 6to4 prefix because the registry does not give it an affirmative globally-reachable value; this is a conservative outbound-fetch policy.
-- Reject the IPv6 documentation prefix 3fff::/20 and Segment Routing SID prefix 5f00::/16.
+- Reject the IPv6 documentation prefix 3fff::/20. The existing IPv6 global-unicast-only gate also continues to exclude the 5f00::/16 Segment Routing SID prefix, which lies outside 2000::/3.
 - Keep existing private, loopback, link-local, multicast, documentation, shared-address, and benchmarking checks.
 
 ## Security and compatibility
