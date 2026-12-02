@@ -6,6 +6,7 @@
 //! controls; those concerns belong to separate VRTc engines.
 
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -15,7 +16,9 @@ use reqwest::redirect::Policy;
 use reqwest::{Client, StatusCode};
 use url::Url;
 use vrtc_core::{ErrorCategory, VrtCError};
-use vrtc_network::{NetworkConfig, NetworkEngine, RouteMode, TlsMinimumVersion};
+use vrtc_network::{
+    DnsResolution, NetworkConfig, NetworkEngine, NetworkRoute, RouteMode, TlsMinimumVersion,
+};
 
 #[derive(Debug, Clone)]
 pub struct FetchConfig {
@@ -53,6 +56,45 @@ pub struct FetchEngine {
     network: Arc<NetworkEngine>,
 }
 
+#[derive(Clone, Copy, Default)]
+struct FetchPortPolicy {
+    #[cfg(test)]
+    test_port: Option<u16>,
+}
+
+impl FetchPortPolicy {
+    #[cfg(test)]
+    fn allow_test_port(port: u16) -> Self {
+        Self {
+            test_port: Some(port),
+        }
+    }
+}
+
+trait FetchNetworkPolicy: Sync {
+    fn plan_route(&self, raw_url: &str) -> Result<NetworkRoute, VrtCError>;
+
+    fn resolve_public<'a>(
+        &'a self,
+        hostname: &'a str,
+        port: u16,
+    ) -> impl Future<Output = Result<DnsResolution, VrtCError>> + Send + 'a;
+}
+
+impl FetchNetworkPolicy for NetworkEngine {
+    fn plan_route(&self, raw_url: &str) -> Result<NetworkRoute, VrtCError> {
+        NetworkEngine::plan_route(self, raw_url)
+    }
+
+    fn resolve_public<'a>(
+        &'a self,
+        hostname: &'a str,
+        port: u16,
+    ) -> impl Future<Output = Result<DnsResolution, VrtCError>> + Send + 'a {
+        NetworkEngine::resolve_public(self, hostname, port)
+    }
+}
+
 impl FetchEngine {
     pub fn new(config: FetchConfig) -> Result<Self, VrtCError> {
         Self::with_network(
@@ -81,7 +123,10 @@ impl FetchEngine {
         Ok(Self { config, network })
     }
 
-    async fn resolve_public_endpoint(&self, url: &Url) -> Result<(String, SocketAddr), VrtCError> {
+    async fn resolve_public_endpoint<P: FetchNetworkPolicy>(
+        network: &P,
+        url: &Url,
+    ) -> Result<(String, SocketAddr), VrtCError> {
         let host = url
             .host_str()
             .ok_or_else(|| {
@@ -102,7 +147,7 @@ impl FetchEngine {
             )
         })?;
 
-        let resolution = self.network.resolve_public(&host, port).await?;
+        let resolution = network.resolve_public(&host, port).await?;
         let address = resolution.addresses.into_iter().next().ok_or_else(|| {
             fetch_error(
                 "FETCH_DNS_EMPTY",
@@ -116,13 +161,23 @@ impl FetchEngine {
 
     /// Fetch one public HTTP(S) resource with bounded redirects and body size.
     pub async fn fetch(&self, raw_url: &str) -> Result<FetchResponse, VrtCError> {
-        let requested = validate_url(raw_url)?;
+        self.fetch_with_policy(raw_url, self.network.as_ref(), FetchPortPolicy::default())
+            .await
+    }
+
+    async fn fetch_with_policy<P: FetchNetworkPolicy>(
+        &self,
+        raw_url: &str,
+        network: &P,
+        port_policy: FetchPortPolicy,
+    ) -> Result<FetchResponse, VrtCError> {
+        let requested = validate_url_with_port_policy(raw_url, port_policy)?;
         let requested_url = requested.to_string();
         let mut current = requested;
         let mut redirect_chain = Vec::new();
 
         for hop in 0..=self.config.max_redirects {
-            let route = self.network.plan_route(current.as_str())?;
+            let route = network.plan_route(current.as_str())?;
             if !matches!(route.mode, RouteMode::Direct) {
                 return Err(fetch_error(
                     "PROXY_TRANSPORT_NOT_AVAILABLE",
@@ -131,7 +186,7 @@ impl FetchEngine {
                     false,
                 ));
             }
-            let (host, address) = self.resolve_public_endpoint(&current).await?;
+            let (host, address) = Self::resolve_public_endpoint(network, &current).await?;
             let client = http_client_builder(
                 self.config.timeout,
                 &self.config.user_agent,
@@ -189,7 +244,8 @@ impl FetchEngine {
                             false,
                         )
                     })?;
-                current = resolve_redirect_target(&current, location)?;
+                current =
+                    resolve_redirect_target_with_port_policy(&current, location, port_policy)?;
                 redirect_chain.push(current.to_string());
                 continue;
             }
@@ -280,7 +336,15 @@ fn reqwest_tls_version(minimum: TlsMinimumVersion) -> reqwest::tls::Version {
     }
 }
 
+#[cfg(test)]
 fn validate_url(raw_url: &str) -> Result<Url, VrtCError> {
+    validate_url_with_port_policy(raw_url, FetchPortPolicy::default())
+}
+
+fn validate_url_with_port_policy(
+    raw_url: &str,
+    _port_policy: FetchPortPolicy,
+) -> Result<Url, VrtCError> {
     let url = Url::parse(raw_url).map_err(|_| {
         fetch_error(
             "INVALID_FETCH_URL",
@@ -305,7 +369,14 @@ fn validate_url(raw_url: &str) -> Result<Url, VrtCError> {
             false,
         ));
     }
-    if !matches!(url.port_or_known_default(), Some(80 | 443)) {
+    let standard_port = matches!(url.port_or_known_default(), Some(80 | 443));
+    #[cfg(test)]
+    let test_port = _port_policy
+        .test_port
+        .is_some_and(|port| url.port() == Some(port));
+    #[cfg(not(test))]
+    let test_port = false;
+    if !standard_port && !test_port {
         return Err(fetch_error(
             "FETCH_PORT_NOT_ALLOWED",
             "The HTTP fetcher only permits standard HTTP and HTTPS ports",
@@ -316,7 +387,16 @@ fn validate_url(raw_url: &str) -> Result<Url, VrtCError> {
     Ok(url)
 }
 
+#[cfg(test)]
 fn resolve_redirect_target(current: &Url, location: &str) -> Result<Url, VrtCError> {
+    resolve_redirect_target_with_port_policy(current, location, FetchPortPolicy::default())
+}
+
+fn resolve_redirect_target_with_port_policy(
+    current: &Url,
+    location: &str,
+    port_policy: FetchPortPolicy,
+) -> Result<Url, VrtCError> {
     let next = current.join(location).map_err(|_| {
         fetch_error(
             "INVALID_REDIRECT_URL",
@@ -333,7 +413,7 @@ fn resolve_redirect_target(current: &Url, location: &str) -> Result<Url, VrtCErr
             false,
         ));
     }
-    validate_url(next.as_str())
+    validate_url_with_port_policy(next.as_str(), port_policy)
 }
 
 fn is_redirect(status: StatusCode) -> bool {
@@ -377,6 +457,7 @@ mod tests {
     use std::net::{TcpListener, TcpStream};
     use std::path::PathBuf;
     use std::process::{Child, Command, Stdio};
+    use std::sync::Mutex;
     use std::thread;
     use std::time::UNIX_EPOCH;
 
@@ -560,6 +641,120 @@ mod tests {
         minimum: TlsMinimumVersion,
     ) -> Result<StatusCode, reqwest::Error> {
         request_from_test_server_with_identity(server, minimum, "localhost", true).await
+    }
+
+    struct RecordingNetworkPolicy {
+        address: SocketAddr,
+        blocked_host: Option<String>,
+        route_targets: Mutex<Vec<String>>,
+        resolutions: Mutex<Vec<(String, u16)>>,
+    }
+
+    impl RecordingNetworkPolicy {
+        fn new(address: SocketAddr, blocked_host: Option<String>) -> Self {
+            Self {
+                address,
+                blocked_host,
+                route_targets: Mutex::new(Vec::new()),
+                resolutions: Mutex::new(Vec::new()),
+            }
+        }
+
+        fn route_targets(&self) -> Vec<String> {
+            self.route_targets.lock().unwrap().clone()
+        }
+
+        fn resolutions(&self) -> Vec<(String, u16)> {
+            self.resolutions.lock().unwrap().clone()
+        }
+    }
+
+    impl FetchNetworkPolicy for RecordingNetworkPolicy {
+        fn plan_route(&self, raw_url: &str) -> Result<NetworkRoute, VrtCError> {
+            self.route_targets.lock().unwrap().push(raw_url.to_owned());
+            let url = Url::parse(raw_url).expect("Fetcher should plan only validated URLs");
+            Ok(NetworkRoute {
+                target_origin: url.origin().ascii_serialization(),
+                mode: RouteMode::Direct,
+                tls: TlsMinimumVersion::Tls12,
+            })
+        }
+
+        async fn resolve_public(
+            &self,
+            hostname: &str,
+            port: u16,
+        ) -> Result<DnsResolution, VrtCError> {
+            self.resolutions
+                .lock()
+                .unwrap()
+                .push((hostname.to_owned(), port));
+            if self.blocked_host.as_deref() == Some(hostname) {
+                return Err(fetch_error(
+                    "DNS_NON_PUBLIC_ADDRESS_BLOCKED",
+                    "The test network policy rejected a non-public DNS answer set",
+                    ErrorCategory::PolicyDenied,
+                    false,
+                ));
+            }
+            Ok(DnsResolution {
+                hostname: hostname.to_ascii_lowercase(),
+                port,
+                addresses: vec![self.address],
+            })
+        }
+    }
+
+    fn read_http_request(stream: &mut TcpStream) -> String {
+        stream
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .expect("test HTTP read timeout should be configured");
+        let mut request = Vec::new();
+        let mut buffer = [0_u8; 1024];
+        loop {
+            match stream.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(read) => {
+                    request.extend_from_slice(&buffer[..read]);
+                    if request.windows(4).any(|window| window == &b"\r\n\r\n"[..]) {
+                        break;
+                    }
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(error) => panic!("test HTTP request could not be read: {error}"),
+            }
+        }
+        String::from_utf8_lossy(&request).into_owned()
+    }
+
+    fn start_two_hop_http_server() -> (SocketAddr, thread::JoinHandle<Vec<String>>) {
+        let listener =
+            TcpListener::bind(("127.0.0.1", 0)).expect("test HTTP port should be available");
+        let address = listener
+            .local_addr()
+            .expect("test HTTP server address should be available");
+        let location = format!("http://second.test:{}/final", address.port());
+        let handle = thread::spawn(move || {
+            let mut requests = Vec::new();
+            for hop in 0..2 {
+                let (mut stream, _) = listener
+                    .accept()
+                    .expect("test HTTP server should receive the expected request");
+                requests.push(read_http_request(&mut stream));
+                let response = if hop == 0 {
+                    format!(
+                        "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    )
+                } else {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_owned()
+                };
+                stream
+                    .write_all(response.as_bytes())
+                    .expect("test HTTP response should be written");
+            }
+            requests
+        });
+        (address, handle)
     }
 
     fn start_http_redirect_server() -> (SocketAddr, thread::JoinHandle<String>) {
@@ -795,6 +990,89 @@ mod tests {
             .await
             .is_err(),
             "a trusted certificate for localhost must not authenticate another hostname"
+        );
+    }
+
+    #[tokio::test]
+    async fn fetcher_replans_and_resolves_every_redirect_hop() {
+        let (address, server) = start_two_hop_http_server();
+        let port = address.port();
+        let start_url = format!("http://first.test:{port}/start");
+        let final_url = format!("http://second.test:{port}/final");
+        let policy = RecordingNetworkPolicy::new(address, None);
+        let fetcher = FetchEngine::new(FetchConfig::default()).unwrap();
+
+        let response = fetcher
+            .fetch_with_policy(&start_url, &policy, FetchPortPolicy::allow_test_port(port))
+            .await
+            .expect("both redirect hops should pass the test network policy");
+
+        assert_eq!(response.status, StatusCode::OK.as_u16());
+        assert_eq!(response.final_url, final_url);
+        assert_eq!(response.redirect_chain, vec![final_url.clone()]);
+        assert_eq!(response.body.as_slice(), b"ok");
+
+        let requests = server.join().expect("test server should complete");
+        assert!(
+            requests[0].starts_with("GET /start HTTP/1.1"),
+            "{requests:?}"
+        );
+        assert!(
+            requests[1].starts_with("GET /final HTTP/1.1"),
+            "{requests:?}"
+        );
+        assert_eq!(policy.route_targets(), vec![start_url, final_url]);
+        assert_eq!(
+            policy.resolutions(),
+            vec![
+                ("first.test".to_owned(), port),
+                ("second.test".to_owned(), port),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn fetcher_stops_before_requesting_a_redirect_rejected_by_network_policy() {
+        let listener =
+            TcpListener::bind(("127.0.0.1", 0)).expect("test HTTP port should be available");
+        let address = listener
+            .local_addr()
+            .expect("test HTTP server address should be available");
+        let port = address.port();
+        let location = format!("http://blocked.test:{port}/private");
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener
+                .accept()
+                .expect("test server should receive the first-hop request");
+            let request = read_http_request(&mut stream);
+            let response = format!(
+                "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            stream
+                .write_all(response.as_bytes())
+                .expect("test redirect response should be written");
+            request
+        });
+        let start_url = format!("http://first.test:{port}/start");
+        let blocked_url = format!("http://blocked.test:{port}/private");
+        let policy = RecordingNetworkPolicy::new(address, Some("blocked.test".to_owned()));
+        let fetcher = FetchEngine::new(FetchConfig::default()).unwrap();
+
+        let error = fetcher
+            .fetch_with_policy(&start_url, &policy, FetchPortPolicy::allow_test_port(port))
+            .await
+            .expect_err("the rejected second hop must fail closed");
+
+        assert_eq!(error.code, "DNS_NON_PUBLIC_ADDRESS_BLOCKED");
+        let request = server.join().expect("first-hop server should complete");
+        assert!(request.starts_with("GET /start HTTP/1.1"), "{request}");
+        assert_eq!(policy.route_targets(), vec![start_url, blocked_url]);
+        assert_eq!(
+            policy.resolutions(),
+            vec![
+                ("first.test".to_owned(), port),
+                ("blocked.test".to_owned(), port),
+            ]
         );
     }
 
