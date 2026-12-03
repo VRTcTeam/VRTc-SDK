@@ -301,7 +301,8 @@ fn is_public_ip(ip: IpAddr) -> bool {
                 || o[0] == 0
                 || o[0] >= 240
                 || (o[0] == 100 && (o[1] & 0xc0) == 64)
-                || (o[0] == 192 && o[1] == 0)
+                || (o[0] == 192 && o[1] == 0 && o[2] == 0)
+                || (o[0] == 192 && o[1] == 88 && o[2] == 99)
                 || (o[0] == 198 && matches!(o[1], 18 | 19)))
         }
         IpAddr::V6(ip) => {
@@ -310,6 +311,7 @@ fn is_public_ip(ip: IpAddr) -> bool {
                 && !ip.is_loopback()
                 && !ip.is_unspecified()
                 && !ip.is_multicast()
+                && !(s[0] == 0x2001 && s[1] <= 0x01ff)
                 && !(s[0] == 0x2001 && s[1] == 0x0db8)
         }
     }
@@ -389,10 +391,18 @@ mod tests {
             "169.254.1.1",
             "100.64.0.1",
             "198.18.0.1",
+            "192.0.0.9",
+            "192.88.99.1",
         ] {
             assert!(!is_public_ip(address.parse().unwrap()), "{address}");
         }
-        assert!(is_public_ip("8.8.8.8".parse().unwrap()));
+        for address in ["192.0.1.1", "192.1.1.1", "8.8.8.8"] {
+            assert!(is_public_ip(address.parse().unwrap()), "{address}");
+        }
+        for address in ["2001:0:1::1", "2001:db8::1"] {
+            assert!(!is_public_ip(address.parse().unwrap()), "{address}");
+        }
+        assert!(is_public_ip("2001:200::1".parse().unwrap()));
     }
 
     #[test]
