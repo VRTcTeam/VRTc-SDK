@@ -106,6 +106,8 @@ jobs:
           test -s docs/specifications/m37-repository-env-file-hygiene.md
           test -s docs/specifications/m38-fetcher-per-hop-network-policy-tests.md
           test -s docs/specifications/m39-iana-special-purpose-address-filtering.md
+          test -s docs/specifications/m40-iana-registry-drift-audit.md
+          python3 -m unittest discover -s scripts/tests -v
           test -s sdks/typescript/src/index.ts
           test -s sdks/python/src/vrtc_sdk/client.py
 
