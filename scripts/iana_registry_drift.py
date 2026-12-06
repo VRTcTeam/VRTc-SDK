@@ -21,8 +21,8 @@ REQUIRED = ("Address Block", *TRACKED)
 IP_VERSIONS = {"ipv4": 4, "ipv6": 6}
 
 
-def load_registry(path: Path, registry: str) -> dict[str, dict[str, str]]:
-    if registry not in IP_VERSIONS:
+def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str, str]]:
+    if registry is not None and registry not in IP_VERSIONS:
         raise ValueError(f"unsupported registry family: {registry}")
 
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
@@ -36,7 +36,7 @@ def load_registry(path: Path, registry: str) -> dict[str, dict[str, str]]:
             raise ValueError(f"{path}: missing required columns: {', '.join(missing)}")
 
         records: dict[str, dict[str, str]] = {}
-        expected_version = IP_VERSIONS[registry]
+        expected_version = IP_VERSIONS[registry] if registry is not None else None
         for line, row in enumerate(reader, start=2):
             raw_prefix = (row.get("Address Block") or "").strip()
             if not raw_prefix:
@@ -45,7 +45,7 @@ def load_registry(path: Path, registry: str) -> dict[str, dict[str, str]]:
                 network = ipaddress.ip_network(raw_prefix, strict=True)
             except ValueError as exc:
                 raise ValueError(f"{path}:{line}: invalid address block {raw_prefix!r}") from exc
-            if network.version != expected_version:
+            if expected_version is not None and network.version != expected_version:
                 raise ValueError(
                     f"{path}:{line}: {raw_prefix!r} is IPv{network.version}, "
                     f"not an {registry.upper()} registry entry"
