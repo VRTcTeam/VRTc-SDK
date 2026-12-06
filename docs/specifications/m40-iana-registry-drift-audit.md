@@ -10,7 +10,7 @@ Make changes to the IANA IPv4 and IPv6 special-purpose registries visible before
 
 ## Tool
 
-`scripts/iana_registry_drift.py` compares a previously reviewed CSV snapshot with a newly obtained CSV snapshot. It keys records by Address Block and reports added, removed, and changed records for Name, Destination, Globally Reachable, Forwardable, and Reserved-by-Protocol.
+`scripts/iana_registry_drift.py` compares a previously reviewed CSV snapshot with a newly obtained CSV snapshot. It keys records by canonical Address Block and reports added, removed, and changed records for Name, Destination, Globally Reachable, Forwardable, and Reserved-by-Protocol.
 
 Example:
 
@@ -19,7 +19,9 @@ python3 scripts/iana_registry_drift.py --registry ipv4 --baseline registry/ipv4-
 python3 scripts/iana_registry_drift.py --registry ipv6 --baseline registry/ipv6-reviewed.csv --current /tmp/iana-ipv6-special-registry.csv
 ```
 
-The tool validates required columns, rejects duplicate prefixes, normalizes whitespace, and emits deterministic JSON. A non-empty report sets `review_required: true`; it does not automatically fail or modify code because registry changes require human policy review.
+The tool requires all six registry columns used by the comparison, rejects duplicate column names and duplicate canonical prefixes, validates every Address Block as a strict IP network, and ensures the address family matches `--registry`. Equivalent IPv6 spellings are normalized before duplicate detection and comparison. Whitespace in policy fields is normalized. Output is deterministic JSON. A non-empty report sets `review_required: true`; it does not automatically fail or modify code because registry changes require human policy review.
+
+Malformed, ambiguous, or wrong-family CSV input exits non-zero.
 
 ## Security and operational boundaries
 
@@ -27,11 +29,13 @@ The tool validates required columns, rejects duplicate prefixes, normalizes whit
 - No registry data is consumed by the runtime.
 - No generated change is automatically applied to the Rust classifier.
 - Snapshot acquisition, provenance, and approval remain explicit maintainer steps.
-- Malformed or ambiguous CSV input exits non-zero.
+- Registry parsing validates syntax and family; it does not decide whether an allocation should be permitted by runtime policy.
 
 ## Verification
 
-Unit tests cover additions, removals, field changes, duplicate prefixes, missing columns, and whitespace normalization. CI runs these tests as part of repository checks.
+Unit tests cover additions, removals, field changes, duplicate prefixes (including equivalent IPv6 spellings), missing policy columns, malformed prefixes, address-family mismatches, and whitespace normalization.
+
+CI runs these tests as part of repository checks.
 
 ## Sources
 
