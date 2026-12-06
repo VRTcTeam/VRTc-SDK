@@ -12,19 +12,19 @@ HEADER = "Address Block,Name,Destination,Globally Reachable,Forwardable,Reserved
 
 
 class RegistryDriftTests(unittest.TestCase):
-    def write_csv(self, directory: str, name: str, rows: str) -> Path:
+    def write_csv(self, directory: str, name: str, rows: str, header: str = HEADER) -> Path:
         path = Path(directory) / name
-        path.write_text(HEADER + rows, encoding="utf-8")
+        path.write_text(header + rows, encoding="utf-8")
         return path
 
     def test_reports_added_removed_and_changed_prefixes(self):
         with tempfile.TemporaryDirectory() as directory:
             baseline = self.write_csv(directory, "old.csv",
-                '192.0.0.0/24,Protocol Assignments,False,False,False,False\n'
-                '2001:db8::/32,Documentation,False,False,False,False\n')
+                "192.0.0.0/24,Protocol Assignments,False,False,False,False\n"
+                "2001:db8::/32,Documentation,False,False,False,False\n")
             current = self.write_csv(directory, "new.csv",
-                '192.0.0.0/24,Protocol Assignments,True,True,True,False\n'
-                '2001:db8:1::/48,New Allocation,True,False,False,False\n')
+                "192.0.0.0/24,Protocol Assignments,True,True,True,False\n"
+                "2001:db8:1::/48,New Allocation,True,False,False,False\n")
             report = compare(load_registry(baseline), load_registry(current))
             self.assertEqual([item["prefix"] for item in report["added"]], ["2001:db8:1::/48"])
             self.assertEqual([item["prefix"] for item in report["removed"]], ["2001:db8::/32"])
@@ -33,8 +33,16 @@ class RegistryDriftTests(unittest.TestCase):
     def test_rejects_duplicate_prefixes(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "duplicate.csv",
-                '192.0.0.0/24,A,False,False,False,False\n'
-                '192.0.0.0/24,B,False,False,False,False\n')
+                "192.0.0.0/24,A,False,False,False,False\n"
+                "192.0.0.0/24,B,False,False,False,False\n")
+            with self.assertRaisesRegex(ValueError, "duplicate address block"):
+                load_registry(path)
+
+    def test_rejects_equivalent_noncanonical_duplicate_prefixes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "duplicate-ipv6.csv",
+                "2001:0DB8:0:0::/32,A,False,False,False,False\n"
+                "2001:db8::/32,B,False,False,False,False\n")
             with self.assertRaisesRegex(ValueError, "duplicate address block"):
                 load_registry(path)
 
@@ -45,10 +53,26 @@ class RegistryDriftTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing required columns"):
                 load_registry(path)
 
+    def test_rejects_malformed_prefix(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "malformed.csv",
+                "192.0.0.999/24,Example,False,False,False,False\n")
+            with self.assertRaisesRegex(ValueError, "invalid address block"):
+                load_registry(path, "ipv4")
+
+    def test_rejects_wrong_address_family(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "wrong-family.csv",
+                "2001:db8::/32,Example,False,False,False,False\n")
+            with self.assertRaisesRegex(ValueError, "not an IPV4 registry entry"):
+                load_registry(path, "ipv4")
+
     def test_normalizes_whitespace_without_false_drift(self):
         with tempfile.TemporaryDirectory() as directory:
-            old = self.write_csv(directory, "old.csv", '"192.0.0.0/24","Example",False,False,False,False\n')
-            new = self.write_csv(directory, "new.csv", '192.0.0.0/24, Example , False , False , False , False\n')
+            old = self.write_csv(directory, "old.csv",
+                '"192.0.0.0/24","Example",False,False,False,False\n')
+            new = self.write_csv(directory, "new.csv",
+                "192.0.0.0/24, Example , False , False , False , False\n")
             self.assertEqual(compare(load_registry(old), load_registry(new)),
                              {"added": [], "removed": [], "changed": []})
 
