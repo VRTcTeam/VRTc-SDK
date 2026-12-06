@@ -5,33 +5,58 @@ from __future__ import annotations
 
 import argparse
 import csv
+import ipaddress
 import json
 import sys
 from pathlib import Path
 
-REQUIRED = ("Address Block", "Name", "Destination", "Globally Reachable")
-TRACKED = ("Name", "Destination", "Globally Reachable", "Forwardable", "Reserved-by-Protocol")
+TRACKED = (
+    "Name",
+    "Destination",
+    "Globally Reachable",
+    "Forwardable",
+    "Reserved-by-Protocol",
+)
+REQUIRED = ("Address Block", *TRACKED)
+IP_VERSIONS = {"ipv4": 4, "ipv6": 6}
 
 
-def load_registry(path: Path) -> dict[str, dict[str, str]]:
+def load_registry(path: Path, registry: str) -> dict[str, dict[str, str]]:
+    if registry not in IP_VERSIONS:
+        raise ValueError(f"unsupported registry family: {registry}")
+
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         if reader.fieldnames is None:
             raise ValueError(f"{path}: missing CSV header")
+        if len(reader.fieldnames) != len(set(reader.fieldnames)):
+            raise ValueError(f"{path}: duplicate CSV column names")
         missing = sorted(set(REQUIRED) - set(reader.fieldnames))
         if missing:
             raise ValueError(f"{path}: missing required columns: {', '.join(missing)}")
+
         records: dict[str, dict[str, str]] = {}
+        expected_version = IP_VERSIONS[registry]
         for line, row in enumerate(reader, start=2):
-            prefix = (row.get("Address Block") or "").strip()
-            if not prefix:
+            raw_prefix = (row.get("Address Block") or "").strip()
+            if not raw_prefix:
                 continue
+            try:
+                network = ipaddress.ip_network(raw_prefix, strict=True)
+            except ValueError as exc:
+                raise ValueError(f"{path}:{line}: invalid address block {raw_prefix!r}") from exc
+            if network.version != expected_version:
+                raise ValueError(
+                    f"{path}:{line}: {raw_prefix!r} is IPv{network.version}, "
+                    f"not an {registry.upper()} registry entry"
+                )
+
+            prefix = str(network)
             if prefix in records:
                 raise ValueError(f"{path}:{line}: duplicate address block {prefix}")
             records[prefix] = {
                 field: " ".join((row.get(field) or "").split())
                 for field in TRACKED
-                if field in reader.fieldnames
             }
         return records
 
@@ -50,11 +75,14 @@ def compare(baseline: dict[str, dict[str, str]], current: dict[str, dict[str, st
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", required=True, type=Path, help="Previously reviewed IANA CSV snapshot")
-    parser.add_argument("--current", required=True, type=Path, help="Newly downloaded IANA CSV snapshot")
+    parser.add_argument("--current", required=True, type=Path, help="Newly obtained IANA CSV snapshot")
     parser.add_argument("--registry", required=True, choices=("ipv4", "ipv6"))
     args = parser.parse_args()
     try:
-        report = compare(load_registry(args.baseline), load_registry(args.current))
+        report = compare(
+            load_registry(args.baseline, args.registry),
+            load_registry(args.current, args.registry),
+        )
     except (OSError, UnicodeError, csv.Error, ValueError) as exc:
         print(f"registry audit failed: {exc}", file=sys.stderr)
         return 2
