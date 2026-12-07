@@ -317,3 +317,8 @@ The Fetcher now has deterministic local integration coverage proving that every 
 ## Network Special-Purpose Address Filtering (M39)
 
 The Network Engine's public-address classifier now follows the IANA special-purpose registries more closely. It rejects deprecated IPv4 6to4 relay space, non-globally-reachable IPv6 protocol assignments and special-purpose prefixes, while preserving explicitly globally reachable more-specific allocations. The IPv4 192.0.0.0/24 check is also narrowed to its intended prefix, preserving 192.0.1.0/24 and the IANA exceptions 192.0.0.9/32 and 192.0.0.10/32. DNS answer-set validation remains fail-closed. See [M39 IANA Special-Purpose Address Filtering](docs/specifications/m39-iana-special-purpose-address-filtering.md).
+
+
+## IANA Registry Drift Audit (M40)
+
+The repository includes an offline tool for comparing reviewed IANA IPv4/IPv6 special-purpose registry CSV snapshots. It reports added, removed, and changed policy fields as deterministic JSON for maintainer review; it never downloads registry data during runtime or automatically changes the Network Engine classifier. See [M40 IANA Registry Drift Audit](docs/specifications/m40-iana-registry-drift-audit.md).
