@@ -79,29 +79,36 @@ class RegistryDriftTests(unittest.TestCase):
     def test_rejects_rows_with_extra_cells(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "extra.csv",
-                "192.0.0.0/24,Example,False,False,False,False,unexpected\\n")
+                "192.0.0.0/24,Example,False,False,False,False,unexpected\n")
             with self.assertRaisesRegex(ValueError, "more fields"):
                 load_registry(path, "ipv4")
 
     def test_rejects_rows_with_missing_cells(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "short.csv",
-                "192.0.0.0/24,Example,False,False\\n")
+                "192.0.0.0/24,Example,False,False\n")
             with self.assertRaisesRegex(ValueError, "missing values"):
                 load_registry(path, "ipv4")
 
     def test_rejects_nonempty_rows_without_address_block(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "empty-prefix.csv",
-                ",Example,False,False,False,False\\n")
+                ",Example,False,False,False,False\n")
             with self.assertRaisesRegex(ValueError, "no Address Block"):
                 load_registry(path, "ipv4")
 
     def test_ignores_fully_blank_csv_records(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "blank.csv",
-                "\\n192.0.0.0/24,Example,False,False,False,False\\n")
+                "\n192.0.0.0/24,Example,False,False,False,False\n")
             self.assertEqual(list(load_registry(path, "ipv4")), ["192.0.0.0/24"])
+
+    def test_rejects_malformed_csv_quoting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "bad-quote.csv",
+                '192.0.0.0/24,"unterminated,False,False,False,False\n')
+            with self.assertRaisesRegex(Exception, "unexpected end of data"):
+                load_registry(path, "ipv4")
 
 
 if __name__ == "__main__":
