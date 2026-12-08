@@ -107,7 +107,7 @@ class RegistryDriftTests(unittest.TestCase):
     def test_rejects_delimiter_only_record(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "delimiters.csv",
-                ",,,,,\\n")
+                ",,,,,\n")
             with self.assertRaisesRegex(ValueError, "no Address Block"):
                 load_registry(path, "ipv4")
 
