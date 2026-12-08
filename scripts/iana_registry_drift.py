@@ -26,7 +26,7 @@ def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str
         raise ValueError(f"unsupported registry family: {registry}")
 
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream, restkey="__extra_fields__")
+        reader = csv.DictReader(stream, strict=True)
         if reader.fieldnames is None:
             raise ValueError(f"{path}: missing CSV header")
         if len(reader.fieldnames) != len(set(reader.fieldnames)):
@@ -37,20 +37,20 @@ def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str
 
         records: dict[str, dict[str, str]] = {}
         expected_version = IP_VERSIONS[registry] if registry is not None else None
-        for line, row in enumerate(reader, start=2):
-            # Ignore only genuinely blank records; reject partial records so malformed
-            # exports cannot silently disappear from a drift report.
-            values = list(row.values())
-            if all(value is None or not str(value).strip() for value in values):
-                continue
-            if row.get("__extra_fields__") is not None:
+        for row in reader:
+            line = reader.line_num
+            # DictReader uses a None key for surplus cells and None values for short rows.
+            if None in row:
                 raise ValueError(f"{path}:{line}: row has more fields than the CSV header")
+            if all(value is None or not value.strip() for value in row.values()):
+                continue
             missing_values = [field for field in REQUIRED if row.get(field) is None]
             if missing_values:
                 raise ValueError(
                     f"{path}:{line}: row is missing values for: {', '.join(missing_values)}"
                 )
-            raw_prefix = (row.get("Address Block") or "").strip()
+
+            raw_prefix = row["Address Block"].strip()
             if not raw_prefix:
                 raise ValueError(f"{path}:{line}: non-empty row has no Address Block")
             try:
@@ -67,7 +67,7 @@ def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str
             if prefix in records:
                 raise ValueError(f"{path}:{line}: duplicate address block {prefix}")
             records[prefix] = {
-                field: " ".join((row.get(field) or "").split())
+                field: " ".join(row[field].split())
                 for field in TRACKED
             }
         return records
