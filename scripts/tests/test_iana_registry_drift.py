@@ -1,3 +1,4 @@
+import csv
 import sys
 import tempfile
 import unittest
@@ -107,7 +108,7 @@ class RegistryDriftTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "bad-quote.csv",
                 '192.0.0.0/24,"unterminated,False,False,False,False\n')
-            with self.assertRaisesRegex(Exception, "unexpected end of data"):
+            with self.assertRaisesRegex(csv.Error, "unexpected end of data"):
                 load_registry(path, "ipv4")
 
 
