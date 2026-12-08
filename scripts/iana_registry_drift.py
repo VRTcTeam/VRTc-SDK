@@ -42,8 +42,6 @@ def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str
             # DictReader uses a None key for surplus cells and None values for short rows.
             if None in row:
                 raise ValueError(f"{path}:{line}: row has more fields than the CSV header")
-            if all(value is None or not value.strip() for value in row.values()):
-                continue
             missing_values = [field for field in REQUIRED if row.get(field) is None]
             if missing_values:
                 raise ValueError(
