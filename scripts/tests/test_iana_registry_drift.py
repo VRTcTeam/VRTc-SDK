@@ -104,6 +104,13 @@ class RegistryDriftTests(unittest.TestCase):
                 "\n192.0.0.0/24,Example,False,False,False,False\n")
             self.assertEqual(list(load_registry(path, "ipv4")), ["192.0.0.0/24"])
 
+    def test_rejects_delimiter_only_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "delimiters.csv",
+                ",,,,,\\n")
+            with self.assertRaisesRegex(ValueError, "no Address Block"):
+                load_registry(path, "ipv4")
+
     def test_rejects_malformed_csv_quoting(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "bad-quote.csv",
