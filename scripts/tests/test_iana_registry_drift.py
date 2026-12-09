@@ -118,6 +118,12 @@ class RegistryDriftTests(unittest.TestCase):
             with self.assertRaisesRegex(csv.Error, "unexpected end of data"):
                 load_registry(path, "ipv4")
 
+    def test_rejects_header_only_registry_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "empty.csv", "")
+            with self.assertRaisesRegex(ValueError, "contains no address blocks"):
+                load_registry(path, "ipv4")
+
 
 if __name__ == "__main__":
     unittest.main()
