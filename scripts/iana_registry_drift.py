@@ -68,6 +68,8 @@ def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str
                 field: " ".join(row[field].split())
                 for field in TRACKED
             }
+        if not records:
+            raise ValueError(f"{path}: registry snapshot contains no address blocks")
         return records
 
 
