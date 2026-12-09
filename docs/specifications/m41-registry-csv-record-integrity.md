@@ -16,6 +16,7 @@ The offline audit tool:
 - Rejects short rows with missing cells.
 - Rejects non-empty rows with an empty Address Block.
 - Ignores fully blank records.
+- Rejects header-only or otherwise empty snapshots so a truncated export cannot be reported as every prefix having been removed.
 - Uses strict CSV parsing so malformed quoting is reported.
 - Uses the CSV reader's physical line counter in diagnostics.
 - Preserves valid empty policy-field values; an empty field is distinct from a missing CSV cell.
