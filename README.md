@@ -326,4 +326,4 @@ The repository includes an offline tool for comparing reviewed IANA IPv4/IPv6 sp
 
 ## Registry CSV Record Integrity (M41)
 
-The offline IANA registry audit rejects malformed CSV records with extra or missing cells and non-empty rows without an Address Block. Fully blank records are ignored. This prevents incomplete exports from silently omitting policy entries; runtime Network Engine behavior is unchanged.
+The offline IANA registry audit rejects malformed CSV records with extra or missing cells, non-empty rows without an Address Block, and header-only snapshots. Fully blank records are ignored. This prevents incomplete or truncated exports from silently appearing as valid registry changes; runtime Network Engine behavior is unchanged.
