@@ -322,3 +322,8 @@ The Network Engine's public-address classifier now follows the IANA special-purp
 ## IANA Registry Drift Audit (M40)
 
 The repository includes an offline tool for comparing reviewed IANA IPv4/IPv6 special-purpose registry CSV snapshots. It reports added, removed, and changed policy fields as deterministic JSON for maintainer review; it never downloads registry data during runtime or automatically changes the Network Engine classifier. See [M40 IANA Registry Drift Audit](docs/specifications/m40-iana-registry-drift-audit.md).
+
+
+## Registry CSV Record Integrity (M41)
+
+The offline IANA registry audit rejects malformed CSV records with extra or missing cells, non-empty rows without an Address Block, and header-only snapshots. Fully blank records are ignored. This prevents incomplete or truncated exports from silently appearing as valid registry changes; runtime Network Engine behavior is unchanged.
