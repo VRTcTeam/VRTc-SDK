@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import ipaddress
 import json
 import sys
@@ -19,6 +20,12 @@ TRACKED = (
 )
 REQUIRED = ("Address Block", *TRACKED)
 IP_VERSIONS = {"ipv4": 4, "ipv6": 6}
+
+
+def snapshot_metadata(path: Path) -> dict[str, int | str]:
+    """Return content-derived provenance without network or clock dependencies."""
+    content = path.read_bytes()
+    return {"sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content)}
 
 
 def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str, str]]:
@@ -39,7 +46,6 @@ def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str
         expected_version = IP_VERSIONS[registry] if registry is not None else None
         for row in reader:
             line = reader.line_num
-            # DictReader uses a None key for surplus cells and None values for short rows.
             if None in row:
                 raise ValueError(f"{path}:{line}: row has more fields than the CSV header")
             missing_values = [field for field in REQUIRED if row.get(field) is None]
@@ -64,10 +70,7 @@ def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str
             prefix = str(network)
             if prefix in records:
                 raise ValueError(f"{path}:{line}: duplicate address block {prefix}")
-            records[prefix] = {
-                field: " ".join(row[field].split())
-                for field in TRACKED
-            }
+            records[prefix] = {field: " ".join(row[field].split()) for field in TRACKED}
         if not records:
             raise ValueError(f"{path}: registry snapshot contains no address blocks")
         return records
@@ -95,6 +98,10 @@ def main() -> int:
             load_registry(args.baseline, args.registry),
             load_registry(args.current, args.registry),
         )
+        report["snapshots"] = {
+            "baseline": snapshot_metadata(args.baseline),
+            "current": snapshot_metadata(args.current),
+        }
     except (OSError, UnicodeError, csv.Error, ValueError) as exc:
         print(f"registry audit failed: {exc}", file=sys.stderr)
         return 2
