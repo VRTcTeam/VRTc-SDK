@@ -146,7 +146,7 @@ class RegistryDriftTests(unittest.TestCase):
     def test_parsed_records_and_fingerprint_come_from_same_byte_snapshot(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "snapshot.csv",
-                "192.0.0.0/24,Example,False,False,False,False\\n")
+                "192.0.0.0/24,Example,False,False,False,False\n")
             raw = path.read_bytes()
             records, metadata = load_registry_snapshot(path, "ipv4")
             self.assertIn("192.0.0.0/24", records)
