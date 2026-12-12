@@ -108,6 +108,8 @@ jobs:
           test -s docs/specifications/m39-iana-special-purpose-address-filtering.md
           test -s docs/specifications/m40-iana-registry-drift-audit.md
           test -s docs/specifications/m41-registry-csv-record-integrity.md
+          test -s docs/specifications/m42-registry-snapshot-provenance.md
+          grep -q "Registry Snapshot Provenance (M42)" README.md
           python3 -m unittest discover -s scripts/tests -v
           test -s sdks/typescript/src/index.ts
           test -s sdks/python/src/vrtc_sdk/client.py

@@ -327,3 +327,8 @@ The repository includes an offline tool for comparing reviewed IANA IPv4/IPv6 sp
 ## Registry CSV Record Integrity (M41)
 
 The offline IANA registry audit rejects malformed CSV records with extra or missing cells, non-empty rows without an Address Block, and header-only snapshots. Fully blank records are ignored. This prevents incomplete or truncated exports from silently appearing as valid registry changes; runtime Network Engine behavior is unchanged.
+
+
+## Registry Snapshot Provenance (M42)
+
+The offline IANA registry drift report records the exact-byte SHA-256 fingerprint and byte length of both input snapshots. These content-derived fields make a report traceable and reproducible without network access or clock-dependent metadata. Fingerprints identify the supplied files; they do not establish source authenticity or approve security-policy changes. See [M42 Registry Snapshot Provenance & Reproducibility](docs/specifications/m42-registry-snapshot-provenance.md).
