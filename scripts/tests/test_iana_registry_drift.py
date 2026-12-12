@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from iana_registry_drift import compare, load_registry, snapshot_metadata
+from iana_registry_drift import compare, load_registry, load_registry_snapshot, snapshot_metadata
 
 
 HEADER = "Address Block,Name,Destination,Globally Reachable,Forwardable,Reserved-by-Protocol\n"
@@ -141,6 +141,19 @@ class RegistryDriftTests(unittest.TestCase):
             first = snapshot_metadata(path)
             path.write_text(HEADER + "192.0.0.0/24,Example,True,False,False,False\n", encoding="utf-8")
             self.assertNotEqual(first["sha256"], snapshot_metadata(path)["sha256"])
+
+
+    def test_parsed_records_and_fingerprint_come_from_same_byte_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "snapshot.csv",
+                "192.0.0.0/24,Example,False,False,False,False\\n")
+            raw = path.read_bytes()
+            records, metadata = load_registry_snapshot(path, "ipv4")
+            self.assertIn("192.0.0.0/24", records)
+            self.assertEqual(metadata, {
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "size_bytes": len(raw),
+            })
 
 
 if __name__ == "__main__":
