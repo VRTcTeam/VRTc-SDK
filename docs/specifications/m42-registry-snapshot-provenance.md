@@ -10,6 +10,7 @@ Make offline IANA registry drift reports traceable to the exact input bytes with
 
 ## Requirements
 
+- Read each snapshot once, then parse and compute SHA-256 from that same in-memory byte sequence so the report fingerprint cannot describe different bytes from those used for the comparison.
 - Compute SHA-256 over the exact bytes of each baseline and current CSV snapshot.
 - Include each snapshot's byte length and SHA-256 digest in the JSON report.
 - Keep the digest independent of CSV parsing and whitespace normalization; it identifies the original file, not its normalized records.
@@ -35,7 +36,7 @@ The existing `registry`, `added`, `removed`, `changed`, and `review_required` fi
 
 ## Verification
 
-The Python unit tests cover exact-byte SHA-256 calculation and confirm that changing snapshot bytes changes the fingerprint. Existing CSV schema, prefix-family, duplicate, malformed-row, and empty-snapshot tests remain required.
+The Python unit tests cover exact-byte SHA-256 calculation, confirm that changing snapshot bytes changes the fingerprint, and verify that parsed records and provenance metadata are produced from the same byte snapshot. Existing CSV schema, prefix-family, duplicate, malformed-row, and empty-snapshot tests remain required.
 
 ## Deferred
 
