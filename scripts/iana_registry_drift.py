@@ -7,6 +7,7 @@ import argparse
 import csv
 import hashlib
 import ipaddress
+import io
 import json
 import sys
 from pathlib import Path
@@ -28,11 +29,17 @@ def snapshot_metadata(path: Path) -> dict[str, int | str]:
     return {"sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content)}
 
 
-def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str, str]]:
+def load_registry_snapshot(
+    path: Path, registry: str | None = None
+) -> tuple[dict[str, dict[str, str]], dict[str, int | str]]:
+    """Parse and fingerprint one immutable byte snapshot in a single read."""
     if registry is not None and registry not in IP_VERSIONS:
         raise ValueError(f"unsupported registry family: {registry}")
 
-    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+    content = path.read_bytes()
+    metadata = {"sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content)}
+    text = content.decode("utf-8-sig")
+    with io.StringIO(text, newline="") as stream:
         reader = csv.DictReader(stream, strict=True)
         if reader.fieldnames is None:
             raise ValueError(f"{path}: missing CSV header")
@@ -73,7 +80,12 @@ def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str
             records[prefix] = {field: " ".join(row[field].split()) for field in TRACKED}
         if not records:
             raise ValueError(f"{path}: registry snapshot contains no address blocks")
-        return records
+        return records, metadata
+
+
+def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str, str]]:
+    """Compatibility helper returning parsed records without exposing metadata."""
+    return load_registry_snapshot(path, registry)[0]
 
 
 def compare(baseline: dict[str, dict[str, str]], current: dict[str, dict[str, str]]) -> dict:
@@ -94,13 +106,12 @@ def main() -> int:
     parser.add_argument("--registry", required=True, choices=("ipv4", "ipv6"))
     args = parser.parse_args()
     try:
-        report = compare(
-            load_registry(args.baseline, args.registry),
-            load_registry(args.current, args.registry),
-        )
+        baseline_records, baseline_metadata = load_registry_snapshot(args.baseline, args.registry)
+        current_records, current_metadata = load_registry_snapshot(args.current, args.registry)
+        report = compare(baseline_records, current_records)
         report["snapshots"] = {
-            "baseline": snapshot_metadata(args.baseline),
-            "current": snapshot_metadata(args.current),
+            "baseline": baseline_metadata,
+            "current": current_metadata,
         }
     except (OSError, UnicodeError, csv.Error, ValueError) as exc:
         print(f"registry audit failed: {exc}", file=sys.stderr)
