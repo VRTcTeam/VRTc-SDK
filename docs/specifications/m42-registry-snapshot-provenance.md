@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation proposal on branch `m42-registry-snapshot-provenance`.
+Implemented; snapshot parsing and provenance use the same single-read API.
 
 ## Purpose
 
@@ -41,3 +41,8 @@ The Python unit tests cover exact-byte SHA-256 calculation, confirm that changin
 ## Deferred
 
 Source URL, retrieval timestamp, signer identity, signature verification, and automated snapshot acquisition are not included. They require a separately reviewed provenance format and trust model; they must not be inferred from local filenames or machine clocks.
+
+
+## API boundary
+
+Use `load_registry_snapshot()` whenever both parsed records and provenance are required. There is intentionally no standalone path-based metadata helper: hashing a second read of the same path can describe bytes different from those parsed. Compatibility callers that need records only may continue using `load_registry()`.
