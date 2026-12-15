@@ -23,12 +23,6 @@ REQUIRED = ("Address Block", *TRACKED)
 IP_VERSIONS = {"ipv4": 4, "ipv6": 6}
 
 
-def snapshot_metadata(path: Path) -> dict[str, int | str]:
-    """Return content-derived provenance without network or clock dependencies."""
-    content = path.read_bytes()
-    return {"sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content)}
-
-
 def load_registry_snapshot(
     path: Path, registry: str | None = None
 ) -> tuple[dict[str, dict[str, str]], dict[str, int | str]]:
