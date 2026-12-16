@@ -36,7 +36,7 @@ The existing `registry`, `added`, `removed`, `changed`, and `review_required` fi
 
 ## Verification
 
-The Python unit tests cover exact-byte SHA-256 calculation, confirm that changing snapshot bytes changes the fingerprint, and verify that parsed records and provenance metadata are produced from the same byte snapshot. Existing CSV schema, prefix-family, duplicate, malformed-row, and empty-snapshot tests remain required.
+The Python unit tests cover exact-byte SHA-256 calculation, confirm that changing snapshot bytes changes the fingerprint, and verify that parsed records and provenance metadata are produced from the same byte snapshot. The single-read regression test also asserts that `Path.read_bytes()` is called exactly once for a snapshot load. Existing CSV schema, prefix-family, duplicate, malformed-row, and empty-snapshot tests remain required.
 
 ## Deferred
 
