@@ -3,6 +3,7 @@ import hashlib
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -150,7 +151,9 @@ class RegistryDriftTests(unittest.TestCase):
             path = self.write_csv(directory, "snapshot.csv",
                 "192.0.0.0/24,Example,False,False,False,False\n")
             raw = path.read_bytes()
-            records, metadata = load_registry_snapshot(path, "ipv4")
+            with patch.object(Path, "read_bytes", autospec=True, return_value=raw) as read_bytes:
+                records, metadata = load_registry_snapshot(path, "ipv4")
+            read_bytes.assert_called_once_with(path)
             self.assertIn("192.0.0.0/24", records)
             self.assertEqual(metadata, {
                 "sha256": hashlib.sha256(raw).hexdigest(),
