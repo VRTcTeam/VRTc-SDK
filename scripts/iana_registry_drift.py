@@ -9,6 +9,7 @@ import hashlib
 import ipaddress
 import io
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -77,6 +78,34 @@ def load_registry_snapshot(
         return records, metadata
 
 
+
+def verify_snapshot_manifest(
+    metadata: dict[str, int | str], manifest_path: Path, registry: str
+) -> None:
+    """Verify a snapshot's exact-byte metadata against a local versioned manifest."""
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{manifest_path}: unable to read valid manifest: {exc}") from exc
+
+    required = {"schema_version", "registry", "sha256", "size_bytes"}
+    if not isinstance(manifest, dict) or set(manifest) != required:
+        raise ValueError(f"{manifest_path}: manifest must contain exactly {', '.join(sorted(required))}")
+    if type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1:
+        raise ValueError(f"{manifest_path}: unsupported manifest schema_version")
+    if manifest["registry"] not in IP_VERSIONS or manifest["registry"] != registry:
+        raise ValueError(f"{manifest_path}: registry family does not match {registry}")
+    digest = manifest["sha256"]
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        raise ValueError(f"{manifest_path}: sha256 must be 64 lowercase hexadecimal characters")
+    size = manifest["size_bytes"]
+    if type(size) is not int or size < 0:
+        raise ValueError(f"{manifest_path}: size_bytes must be a non-negative integer")
+    if digest != metadata["sha256"] or size != metadata["size_bytes"]:
+        raise ValueError(f"{manifest_path}: snapshot fingerprint or byte length does not match")
+
+
+
 def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str, str]]:
     """Compatibility helper returning parsed records without exposing metadata."""
     return load_registry_snapshot(path, registry)[0]
@@ -98,10 +127,16 @@ def main() -> int:
     parser.add_argument("--baseline", required=True, type=Path, help="Previously reviewed IANA CSV snapshot")
     parser.add_argument("--current", required=True, type=Path, help="Newly obtained IANA CSV snapshot")
     parser.add_argument("--registry", required=True, choices=("ipv4", "ipv6"))
+    parser.add_argument("--baseline-manifest", type=Path, help="Optional local manifest for the baseline snapshot")
+    parser.add_argument("--current-manifest", type=Path, help="Optional local manifest for the current snapshot")
     args = parser.parse_args()
     try:
         baseline_records, baseline_metadata = load_registry_snapshot(args.baseline, args.registry)
         current_records, current_metadata = load_registry_snapshot(args.current, args.registry)
+        if args.baseline_manifest is not None:
+            verify_snapshot_manifest(baseline_metadata, args.baseline_manifest, args.registry)
+        if args.current_manifest is not None:
+            verify_snapshot_manifest(current_metadata, args.current_manifest, args.registry)
         report = compare(baseline_records, current_records)
         report["snapshots"] = {
             "baseline": baseline_metadata,
