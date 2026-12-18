@@ -1,5 +1,6 @@
 import csv
 import hashlib
+import json
 import sys
 import tempfile
 import unittest
@@ -8,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from iana_registry_drift import compare, load_registry, load_registry_snapshot
+from iana_registry_drift import compare, load_registry, load_registry_snapshot, verify_snapshot_manifest
 
 
 HEADER = "Address Block,Name,Destination,Globally Reachable,Forwardable,Reserved-by-Protocol\n"
@@ -159,6 +160,71 @@ class RegistryDriftTests(unittest.TestCase):
                 "sha256": hashlib.sha256(raw).hexdigest(),
                 "size_bytes": len(raw),
             })
+
+
+    def test_accepts_matching_snapshot_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "snapshot.csv",
+                "192.0.0.0/24,Example,False,False,False,False\\n")
+            raw = path.read_bytes()
+            _, metadata = load_registry_snapshot(path, "ipv4")
+            manifest = Path(directory) / "snapshot.json"
+            manifest.write_text(json.dumps({
+                "schema_version": 1,
+                "registry": "ipv4",
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "size_bytes": len(raw),
+            }), encoding="utf-8")
+            verify_snapshot_manifest(metadata, manifest, "ipv4")
+
+    def test_rejects_manifest_digest_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "snapshot.csv",
+                "192.0.0.0/24,Example,False,False,False,False\\n")
+            _, metadata = load_registry_snapshot(path, "ipv4")
+            manifest = Path(directory) / "snapshot.json"
+            manifest.write_text(json.dumps({
+                "schema_version": 1, "registry": "ipv4",
+                "sha256": "0" * 64, "size_bytes": metadata["size_bytes"],
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                verify_snapshot_manifest(metadata, manifest, "ipv4")
+
+    def test_rejects_manifest_byte_length_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "snapshot.csv",
+                "192.0.0.0/24,Example,False,False,False,False\\n")
+            _, metadata = load_registry_snapshot(path, "ipv4")
+            manifest = Path(directory) / "snapshot.json"
+            manifest.write_text(json.dumps({
+                "schema_version": 1, "registry": "ipv4",
+                "sha256": metadata["sha256"], "size_bytes": metadata["size_bytes"] + 1,
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                verify_snapshot_manifest(metadata, manifest, "ipv4")
+
+    def test_rejects_manifest_family_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "snapshot.csv",
+                "192.0.0.0/24,Example,False,False,False,False\\n")
+            _, metadata = load_registry_snapshot(path, "ipv4")
+            manifest = Path(directory) / "snapshot.json"
+            manifest.write_text(json.dumps({
+                "schema_version": 1, "registry": "ipv6",
+                "sha256": metadata["sha256"], "size_bytes": metadata["size_bytes"],
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "family"):
+                verify_snapshot_manifest(metadata, manifest, "ipv4")
+
+    def test_rejects_manifest_with_unknown_or_missing_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "snapshot.csv",
+                "192.0.0.0/24,Example,False,False,False,False\\n")
+            _, metadata = load_registry_snapshot(path, "ipv4")
+            manifest = Path(directory) / "snapshot.json"
+            manifest.write_text(json.dumps({"schema_version": 1}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "exactly"):
+                verify_snapshot_manifest(metadata, manifest, "ipv4")
 
 
 if __name__ == "__main__":
