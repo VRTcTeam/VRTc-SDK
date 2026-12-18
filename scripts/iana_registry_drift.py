@@ -93,7 +93,7 @@ def verify_snapshot_manifest(
         raise ValueError(f"{manifest_path}: manifest must contain exactly {', '.join(sorted(required))}")
     if type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1:
         raise ValueError(f"{manifest_path}: unsupported manifest schema_version")
-    if manifest["registry"] not in IP_VERSIONS or manifest["registry"] != registry:
+    if not isinstance(manifest["registry"], str) or manifest["registry"] not in IP_VERSIONS or manifest["registry"] != registry:
         raise ValueError(f"{manifest_path}: registry family does not match {registry}")
     digest = manifest["sha256"]
     if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
