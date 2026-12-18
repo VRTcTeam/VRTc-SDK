@@ -332,3 +332,8 @@ The offline IANA registry audit rejects malformed CSV records with extra or miss
 ## Registry Snapshot Provenance (M42)
 
 The offline IANA registry drift report records the exact-byte SHA-256 fingerprint and byte length of both input snapshots. These content-derived fields make a report traceable and reproducible without network access or clock-dependent metadata. Fingerprints identify the supplied files; they do not establish source authenticity or approve security-policy changes. See [M42 Registry Snapshot Provenance & Reproducibility](docs/specifications/m42-registry-snapshot-provenance.md).
+
+
+## Registry Snapshot Manifest Verification (M43)
+
+The offline IANA registry audit can optionally verify baseline and current CSV snapshots against separate local JSON manifests. Version 1 manifests bind the registry family, exact-byte SHA-256 digest, and byte length; verification fails closed on malformed, unsupported, mismatched, or structurally ambiguous manifests. Manifest verification is optional for backward compatibility and does not establish publisher authenticity. It performs no network access and does not change runtime address policy. See [M43 Registry Manifest Integrity Verification](docs/specifications/m43-registry-manifest-integrity.md).
