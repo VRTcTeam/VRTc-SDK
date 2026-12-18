@@ -165,7 +165,7 @@ class RegistryDriftTests(unittest.TestCase):
     def test_accepts_matching_snapshot_manifest(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "snapshot.csv",
-                "192.0.0.0/24,Example,False,False,False,False\\n")
+                "192.0.0.0/24,Example,False,False,False,False\n")
             raw = path.read_bytes()
             _, metadata = load_registry_snapshot(path, "ipv4")
             manifest = Path(directory) / "snapshot.json"
@@ -180,7 +180,7 @@ class RegistryDriftTests(unittest.TestCase):
     def test_rejects_manifest_digest_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "snapshot.csv",
-                "192.0.0.0/24,Example,False,False,False,False\\n")
+                "192.0.0.0/24,Example,False,False,False,False\n")
             _, metadata = load_registry_snapshot(path, "ipv4")
             manifest = Path(directory) / "snapshot.json"
             manifest.write_text(json.dumps({
@@ -193,7 +193,7 @@ class RegistryDriftTests(unittest.TestCase):
     def test_rejects_manifest_byte_length_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "snapshot.csv",
-                "192.0.0.0/24,Example,False,False,False,False\\n")
+                "192.0.0.0/24,Example,False,False,False,False\n")
             _, metadata = load_registry_snapshot(path, "ipv4")
             manifest = Path(directory) / "snapshot.json"
             manifest.write_text(json.dumps({
@@ -206,7 +206,7 @@ class RegistryDriftTests(unittest.TestCase):
     def test_rejects_manifest_family_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "snapshot.csv",
-                "192.0.0.0/24,Example,False,False,False,False\\n")
+                "192.0.0.0/24,Example,False,False,False,False\n")
             _, metadata = load_registry_snapshot(path, "ipv4")
             manifest = Path(directory) / "snapshot.json"
             manifest.write_text(json.dumps({
@@ -219,7 +219,7 @@ class RegistryDriftTests(unittest.TestCase):
     def test_rejects_manifest_with_unknown_or_missing_fields(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "snapshot.csv",
-                "192.0.0.0/24,Example,False,False,False,False\\n")
+                "192.0.0.0/24,Example,False,False,False,False\n")
             _, metadata = load_registry_snapshot(path, "ipv4")
             manifest = Path(directory) / "snapshot.json"
             manifest.write_text(json.dumps({"schema_version": 1}), encoding="utf-8")
