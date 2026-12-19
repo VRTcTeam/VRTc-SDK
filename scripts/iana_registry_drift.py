@@ -24,6 +24,16 @@ REQUIRED = ("Address Block", *TRACKED)
 IP_VERSIONS = {"ipv4": 4, "ipv6": 6}
 
 
+def _reject_duplicate_json_members(pairs):
+    """Build a JSON object while rejecting ambiguous duplicate member names."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object member: {key}")
+        result[key] = value
+    return result
+
+
 def load_registry_snapshot(
     path: Path, registry: str | None = None
 ) -> tuple[dict[str, dict[str, str]], dict[str, int | str]]:
@@ -84,8 +94,11 @@ def verify_snapshot_manifest(
 ) -> None:
     """Verify a snapshot's exact-byte metadata against a local versioned manifest."""
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        manifest = json.loads(
+            manifest_path.read_text(encoding="utf-8"),
+            object_pairs_hook=_reject_duplicate_json_members,
+        )
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         raise ValueError(f"{manifest_path}: unable to read valid manifest: {exc}") from exc
 
     required = {"schema_version", "registry", "sha256", "size_bytes"}
