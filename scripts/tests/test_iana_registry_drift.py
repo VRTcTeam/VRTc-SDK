@@ -216,6 +216,26 @@ class RegistryDriftTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "family"):
                 verify_snapshot_manifest(metadata, manifest, "ipv4")
 
+    def test_rejects_duplicate_manifest_json_members(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "snapshot.csv",
+                "192.0.0.0/24,Example,False,False,False,False\\n")
+            _, metadata = load_registry_snapshot(path, "ipv4")
+            manifest = Path(directory) / "snapshot.json"
+            manifest.write_text(
+                '{"schema_version":1,"registry":"ipv4",'
+                '"sha256":"'
+                + metadata["sha256"]
+                + '","sha256":"'
+                + metadata["sha256"]
+                + '","size_bytes":'
+                + str(metadata["size_bytes"])
+                + '}',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "duplicate JSON object member"):
+                verify_snapshot_manifest(metadata, manifest, "ipv4")
+
     def test_rejects_manifest_with_unknown_or_missing_fields(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "snapshot.csv",
