@@ -34,7 +34,7 @@ When supplied, each manifest must match the corresponding snapshot's family, SHA
 
 ## Failure behavior
 
-Malformed JSON, unsupported schema versions, missing or unknown fields, invalid digests, invalid byte lengths, family mismatches, and fingerprint/length mismatches fail through the existing CLI error path. No drift report is emitted after a verification failure.
+Malformed JSON, duplicate JSON object member names, unsupported schema versions, missing or unknown fields, invalid digests, invalid byte lengths, family mismatches, and fingerprint/length mismatches fail through the existing CLI error path. No drift report is emitted after a verification failure.
 
 ## Security boundary
 
@@ -42,7 +42,7 @@ Manifest verification proves consistency between a local manifest and the bytes 
 
 ## Verification
 
-Unit tests cover a matching manifest and rejection of digest, byte-length, family, and schema-shape mismatches. Existing strict CSV, prefix-family, duplicate, empty-snapshot, and single-read provenance tests remain required.
+Unit tests cover a matching manifest and rejection of duplicate JSON member names, digest, byte-length, family, and schema-shape mismatches. Existing strict CSV, prefix-family, duplicate, empty-snapshot, and single-read provenance tests remain required.
 
 ## Deferred
 
