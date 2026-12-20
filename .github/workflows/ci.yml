@@ -110,6 +110,8 @@ jobs:
           test -s docs/specifications/m41-registry-csv-record-integrity.md
           test -s docs/specifications/m42-registry-snapshot-provenance.md
           grep -q "Registry Snapshot Provenance (M42)" README.md
+          test -s docs/specifications/m43-registry-manifest-integrity.md
+          grep -q "Registry Snapshot Manifest Verification (M43)" README.md
           python3 -m unittest discover -s scripts/tests -v
           test -s sdks/typescript/src/index.ts
           test -s sdks/python/src/vrtc_sdk/client.py
