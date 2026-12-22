@@ -199,6 +199,10 @@ def main() -> int:
         ]
         if set(output_paths) & set(input_paths):
             raise ValueError("manifest output path must not overwrite an input file")
+        if any(path.exists() for path in output_paths):
+            raise ValueError("manifest output path already exists")
+        if any(not path.parent.is_dir() for path in output_paths):
+            raise ValueError("manifest output parent directory must already exist")
         if args.write_baseline_manifest is not None:
             write_snapshot_manifest(baseline_metadata, args.write_baseline_manifest, args.registry)
         if args.write_current_manifest is not None:
