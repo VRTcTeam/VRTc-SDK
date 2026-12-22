@@ -181,7 +181,7 @@ class RegistryDriftTests(unittest.TestCase):
     def test_writes_deterministic_manifest_and_verifies_it(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "snapshot.csv",
-                "192.0.0.0/24,Example,False,False,False,False\\n")
+                "192.0.0.0/24,Example,False,False,False,False\n")
             _, metadata = load_registry_snapshot(path, "ipv4")
             manifest = Path(directory) / "snapshot.json"
             write_snapshot_manifest(metadata, manifest, "ipv4")
@@ -192,7 +192,7 @@ class RegistryDriftTests(unittest.TestCase):
                     "registry": "ipv4",
                     "sha256": metadata["sha256"],
                     "size_bytes": metadata["size_bytes"],
-                }, sort_keys=True, separators=(",", ":")) + "\\n",
+                }, sort_keys=True, separators=(",", ":")) + "\n",
             )
             verify_snapshot_manifest(metadata, manifest, "ipv4")
 
@@ -247,7 +247,7 @@ class RegistryDriftTests(unittest.TestCase):
     def test_rejects_duplicate_manifest_json_members(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "snapshot.csv",
-                "192.0.0.0/24,Example,False,False,False,False\\n")
+                "192.0.0.0/24,Example,False,False,False,False\n")
             _, metadata = load_registry_snapshot(path, "ipv4")
             manifest = Path(directory) / "snapshot.json"
             manifest.write_text(
