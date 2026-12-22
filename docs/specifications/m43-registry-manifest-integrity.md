@@ -47,3 +47,12 @@ Unit tests cover a matching manifest and rejection of duplicate JSON member name
 ## Deferred
 
 Manifest signing, publisher identity, trust-store management, key rotation, and automatic snapshot acquisition require a separately reviewed trust model and are intentionally excluded.
+
+## Deterministic manifest generation
+
+The registry tool can create a version 1 manifest from the exact metadata returned by the single-read snapshot loader:
+
+- `--write-baseline-manifest PATH`
+- `--write-current-manifest PATH`
+
+Generated manifests use UTF-8, compact JSON, lexicographically sorted member names, and one trailing LF. Output creation is exclusive: an existing path is never overwritten. Output paths must be distinct from each other and from every input path. Generation remains offline and does not imply publisher authentication.
