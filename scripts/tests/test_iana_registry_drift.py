@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from iana_registry_drift import compare, load_registry, load_registry_snapshot, verify_snapshot_manifest
+from iana_registry_drift import compare, load_registry, load_registry_snapshot, verify_snapshot_manifest, write_snapshot_manifest
 
 
 HEADER = "Address Block,Name,Destination,Globally Reachable,Forwardable,Reserved-by-Protocol\n"
@@ -176,6 +176,34 @@ class RegistryDriftTests(unittest.TestCase):
                 "size_bytes": len(raw),
             }), encoding="utf-8")
             verify_snapshot_manifest(metadata, manifest, "ipv4")
+
+
+    def test_writes_deterministic_manifest_and_verifies_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_csv(directory, "snapshot.csv",
+                "192.0.0.0/24,Example,False,False,False,False\\n")
+            _, metadata = load_registry_snapshot(path, "ipv4")
+            manifest = Path(directory) / "snapshot.json"
+            write_snapshot_manifest(metadata, manifest, "ipv4")
+            self.assertEqual(
+                manifest.read_text(encoding="utf-8"),
+                json.dumps({
+                    "schema_version": 1,
+                    "registry": "ipv4",
+                    "sha256": metadata["sha256"],
+                    "size_bytes": metadata["size_bytes"],
+                }, sort_keys=True, separators=(",", ":")) + "\\n",
+            )
+            verify_snapshot_manifest(metadata, manifest, "ipv4")
+
+    def test_manifest_writer_refuses_to_overwrite(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = Path(directory) / "existing.json"
+            manifest.write_text("keep-me", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+                write_snapshot_manifest({"sha256": "a" * 64, "size_bytes": 1}, manifest, "ipv4")
+            self.assertEqual(manifest.read_text(encoding="utf-8"), "keep-me")
+
 
     def test_rejects_manifest_digest_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:
