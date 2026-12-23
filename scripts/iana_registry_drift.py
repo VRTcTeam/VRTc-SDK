@@ -119,6 +119,37 @@ def verify_snapshot_manifest(
 
 
 
+
+def write_snapshot_manifest(
+    metadata: dict[str, int | str], manifest_path: Path, registry: str
+) -> None:
+    """Create a deterministic UTF-8 manifest without overwriting an existing file."""
+    if registry not in IP_VERSIONS:
+        raise ValueError(f"unsupported registry family: {registry}")
+    digest = metadata.get("sha256")
+    size = metadata.get("size_bytes")
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        raise ValueError("metadata sha256 must be 64 lowercase hexadecimal characters")
+    if type(size) is not int or size < 0:
+        raise ValueError("metadata size_bytes must be a non-negative integer")
+
+    manifest = {
+        "schema_version": 1,
+        "registry": registry,
+        "sha256": digest,
+        "size_bytes": size,
+    }
+    serialized = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n"
+    try:
+        with manifest_path.open("x", encoding="utf-8", newline="") as stream:
+            stream.write(serialized)
+    except FileExistsError as exc:
+        raise ValueError(f"{manifest_path}: refusing to overwrite existing manifest") from exc
+    except OSError:
+        manifest_path.unlink(missing_ok=True)
+        raise
+
+
 def load_registry(path: Path, registry: str | None = None) -> dict[str, dict[str, str]]:
     """Compatibility helper returning parsed records without exposing metadata."""
     return load_registry_snapshot(path, registry)[0]
@@ -142,6 +173,8 @@ def main() -> int:
     parser.add_argument("--registry", required=True, choices=("ipv4", "ipv6"))
     parser.add_argument("--baseline-manifest", type=Path, help="Optional local manifest for the baseline snapshot")
     parser.add_argument("--current-manifest", type=Path, help="Optional local manifest for the current snapshot")
+    parser.add_argument("--write-baseline-manifest", type=Path, help="Create a new manifest for the baseline snapshot; refuses overwrite")
+    parser.add_argument("--write-current-manifest", type=Path, help="Create a new manifest for the current snapshot; refuses overwrite")
     args = parser.parse_args()
     try:
         baseline_records, baseline_metadata = load_registry_snapshot(args.baseline, args.registry)
@@ -150,6 +183,30 @@ def main() -> int:
             verify_snapshot_manifest(baseline_metadata, args.baseline_manifest, args.registry)
         if args.current_manifest is not None:
             verify_snapshot_manifest(current_metadata, args.current_manifest, args.registry)
+        output_paths = [
+            path.resolve()
+            for path in (args.write_baseline_manifest, args.write_current_manifest)
+            if path is not None
+        ]
+        if len(output_paths) != len(set(output_paths)):
+            raise ValueError("baseline and current manifest output paths must be different")
+        input_paths = [
+            path.resolve()
+            for path in (
+                args.baseline, args.current, args.baseline_manifest, args.current_manifest
+            )
+            if path is not None
+        ]
+        if set(output_paths) & set(input_paths):
+            raise ValueError("manifest output path must not overwrite an input file")
+        if any(path.exists() for path in output_paths):
+            raise ValueError("manifest output path already exists")
+        if any(not path.parent.is_dir() for path in output_paths):
+            raise ValueError("manifest output parent directory must already exist")
+        if args.write_baseline_manifest is not None:
+            write_snapshot_manifest(baseline_metadata, args.write_baseline_manifest, args.registry)
+        if args.write_current_manifest is not None:
+            write_snapshot_manifest(current_metadata, args.write_current_manifest, args.registry)
         report = compare(baseline_records, current_records)
         report["snapshots"] = {
             "baseline": baseline_metadata,
