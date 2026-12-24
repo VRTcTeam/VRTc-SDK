@@ -275,5 +275,22 @@ class RegistryDriftTests(unittest.TestCase):
                 verify_snapshot_manifest(metadata, manifest, "ipv4")
 
 
+    def test_writer_matches_shared_v1_ipv4_fixture(self):
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = self.write_csv(
+                directory,
+                "snapshot.csv",
+                "192.0.0.0/24,Example,False,False,False,False\\n",
+            )
+            _, metadata = load_registry_snapshot(snapshot, "ipv4")
+            output = Path(directory) / "manifest.json"
+            write_snapshot_manifest(metadata, output, "ipv4")
+            fixture = (
+                Path(__file__).resolve().parents[2]
+                / "tests/fixtures/registry-manifests/v1/ipv4.json"
+            )
+            self.assertEqual(output.read_bytes(), fixture.read_bytes())
+
+
 if __name__ == "__main__":
     unittest.main()
