@@ -280,7 +280,7 @@ class RegistryDriftTests(unittest.TestCase):
             snapshot = self.write_csv(
                 directory,
                 "snapshot.csv",
-                "192.0.0.0/24,Example,False,False,False,False\\n",
+                "192.0.0.0/24,Example,False,False,False,False\n",
             )
             _, metadata = load_registry_snapshot(snapshot, "ipv4")
             output = Path(directory) / "manifest.json"
