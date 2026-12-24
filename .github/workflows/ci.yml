@@ -112,6 +112,9 @@ jobs:
           grep -q "Registry Snapshot Provenance (M42)" README.md
           test -s docs/specifications/m43-registry-manifest-integrity.md
           grep -q "Registry Snapshot Manifest Verification (M43)" README.md
+          test -s tests/fixtures/registry-manifests/v1/ipv4.json
+          grep -q "M44 — Cross-Language Manifest Compatibility" README.md
+          grep -q "M44 — Shared version 1 serialization fixture" docs/specifications/m43-registry-manifest-integrity.md
           python3 -m unittest discover -s scripts/tests -v
           test -s sdks/typescript/src/index.ts
           test -s sdks/python/src/vrtc_sdk/client.py
