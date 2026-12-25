@@ -56,3 +56,21 @@ The registry tool can create a version 1 manifest from the exact metadata return
 - `--write-current-manifest PATH`
 
 Generated manifests use UTF-8, compact JSON, lexicographically sorted member names, and one trailing LF. Output creation is exclusive: an existing path is never overwritten. Output paths must be distinct from each other and from every input path. Generation remains offline and does not imply publisher authentication.
+
+
+## M44 — Shared version 1 serialization fixture (initial)
+
+The first M44 compatibility artifact is a language-neutral golden fixture at
+`tests/fixtures/registry-manifests/v1/ipv4.json`. Its bytes are the canonical
+version 1 representation: UTF-8, ASCII JSON member names and values, member
+names in ascending Unicode/code-point order (`registry`, `schema_version`,
+`sha256`, `size_bytes`), no insignificant whitespace, and exactly one LF
+after the closing brace. The fixture represents the CSV bytes used by the
+Python regression test and binds their SHA-256 and byte length.
+
+Implementations in other languages must reproduce these exact bytes for the
+same values, reject duplicate object member names before accepting a manifest,
+and validate the same schema and fingerprint constraints. The fixture is a
+contract artifact, not evidence that Rust or other language consumers are
+implemented yet. Shared negative fixtures and cross-language consumers remain
+future M44 work.

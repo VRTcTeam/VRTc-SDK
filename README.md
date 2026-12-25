@@ -337,3 +337,12 @@ The offline IANA registry drift report records the exact-byte SHA-256 fingerprin
 ## Registry Snapshot Manifest Verification (M43)
 
 The offline IANA registry audit can optionally verify baseline and current CSV snapshots against separate local JSON manifests, or create deterministic manifests from the exact single-read snapshot metadata with `--write-baseline-manifest` and `--write-current-manifest`. Version 1 manifests bind the registry family, exact-byte SHA-256 digest, and byte length; verification fails closed on malformed, unsupported, mismatched, or structurally ambiguous manifests. Manifest output creation refuses to overwrite existing files. Manifest verification is optional for backward compatibility and does not establish publisher authenticity. It performs no network access and does not change runtime address policy. See [M43 Registry Manifest Integrity Verification](docs/specifications/m43-registry-manifest-integrity.md).
+
+
+## M44 — Cross-Language Manifest Compatibility (initial)
+
+The repository now contains a shared version 1 IPv4 manifest golden fixture.
+The Python registry audit test verifies that its deterministic writer emits
+the exact fixture bytes. This establishes an initial byte-level contract for
+future Rust and other language consumers; it does not claim those consumers
+are implemented. See [M43/M44 Registry Manifest Specification](docs/specifications/m43-registry-manifest-integrity.md).
