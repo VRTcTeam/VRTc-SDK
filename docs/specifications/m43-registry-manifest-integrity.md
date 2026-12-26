@@ -82,11 +82,14 @@ The `vrtc-manifest` workspace crate implements the version 1 manifest codec.
 Its public API accepts caller-owned snapshot bytes and an explicit registry
 family; it performs no network access or filesystem reads.
 
-The codec computes SHA-256 over the exact supplied bytes, validates the
-registry family, schema version, lowercase digest and non-negative byte
-length, rejects duplicate JSON object members before typed deserialization,
-rejects unknown or missing fields, and emits compact UTF-8 JSON in canonical
-field order followed by exactly one LF.
+The codec:
+- computes SHA-256 over the exact supplied bytes and records their byte length;
+- accepts only `ipv4` and `ipv6` registry families;
+- requires schema version 1, a 64-character lowercase hexadecimal digest,
+  and a non-negative byte length;
+- rejects duplicate JSON object member names before typed deserialization;
+- rejects unknown or missing fields; and
+- emits UTF-8 compact JSON in canonical field order followed by exactly one LF.
 
 The Rust golden test reproduces the shared IPv4 fixture byte-for-byte. The
 codec does not establish publisher authenticity; signing and trust management

@@ -42,12 +42,15 @@ impl RegistryManifest {
             return Err("unsupported manifest schema_version".to_owned());
         }
         if self.registry != expected_registry {
-            return Err(format!("registry family does not match {expected_registry}"));
+            return Err(format!(
+                "registry family does not match {expected_registry}"
+            ));
         }
         if self.sha256.len() != 64
-            || !self.sha256.bytes().all(|byte| {
-                byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)
-            })
+            || !self
+                .sha256
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
         {
             return Err("sha256 must be 64 lowercase hexadecimal characters".to_owned());
         }
@@ -216,13 +219,17 @@ mod tests {
     use super::*;
 
     const CSV: &[u8] = b"Address Block,Name,Destination,Globally Reachable,Forwardable,Reserved-by-Protocol\n192.0.0.0/24,Example,False,False,False,False\n";
-    const FIXTURE: &[u8] = include_bytes!("../../../tests/fixtures/registry-manifests/v1/ipv4.json");
+    const FIXTURE: &[u8] =
+        include_bytes!("../../../tests/fixtures/registry-manifests/v1/ipv4.json");
 
     #[test]
     fn rust_writer_matches_shared_ipv4_fixture() {
         let manifest = RegistryManifest::from_snapshot("ipv4", CSV).expect("valid snapshot");
         assert_eq!(manifest.size_bytes, 128);
-        assert_eq!(manifest.to_canonical_bytes().expect("canonical bytes"), FIXTURE);
+        assert_eq!(
+            manifest.to_canonical_bytes().expect("canonical bytes"),
+            FIXTURE
+        );
     }
 
     #[test]
