@@ -2749,6 +2749,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vrtc-manifest"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "vrtc-network"
 version = "0.1.0"
 dependencies = [

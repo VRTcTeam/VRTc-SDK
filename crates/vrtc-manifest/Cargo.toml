@@ -1,0 +1,15 @@
+[package]
+name = "vrtc-manifest"
+version = "0.1.0"
+description = "Language-neutral registry snapshot manifest codec for VRTc"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true
