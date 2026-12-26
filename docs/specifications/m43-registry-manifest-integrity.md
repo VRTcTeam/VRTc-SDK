@@ -74,3 +74,23 @@ and validate the same schema and fingerprint constraints. The fixture is a
 contract artifact, not evidence that Rust or other language consumers are
 implemented yet. Shared negative fixtures and cross-language consumers remain
 future M44 work.
+
+
+## M44 — Rust consumer (initial)
+
+The `vrtc-manifest` workspace crate implements the version 1 manifest codec.
+Its public API accepts caller-owned snapshot bytes and an explicit registry
+family; it performs no network access or filesystem reads.
+
+The codec:
+- computes SHA-256 over the exact supplied bytes and records their byte length;
+- accepts only `ipv4` and `ipv6` registry families;
+- requires schema version 1, a 64-character lowercase hexadecimal digest,
+  and a non-negative byte length;
+- rejects duplicate JSON object member names before typed deserialization;
+- rejects unknown or missing fields; and
+- emits UTF-8 compact JSON in canonical field order followed by exactly one LF.
+
+The Rust golden test reproduces the shared IPv4 fixture byte-for-byte. The
+codec does not establish publisher authenticity; signing and trust management
+remain deferred pending a separate trust model.
