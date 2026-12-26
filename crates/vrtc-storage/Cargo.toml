@@ -7,7 +7,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-redb = "=2.6.4"
+redb = "=5.0.1"
 vrtc-core = { path = "../vrtc-core" }
 
 [lints]
