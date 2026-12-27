@@ -346,3 +346,16 @@ The Python registry audit test verifies that its deterministic writer emits
 the exact fixture bytes. This establishes an initial byte-level contract for
 future Rust and other language consumers; it does not claim those consumers
 are implemented. See [M43/M44 Registry Manifest Specification](docs/specifications/m43-registry-manifest-integrity.md).
+
+
+## M44 — Rust manifest consumer (initial)
+
+The new `vrtc-manifest` crate provides a provider-neutral Rust implementation of
+the version 1 registry snapshot manifest contract. It computes SHA-256 over
+caller-supplied snapshot bytes, validates registry family and byte length,
+rejects duplicate JSON object members before typed deserialization, and emits
+the canonical UTF-8 compact JSON representation with one trailing LF.
+
+The crate is offline and does not acquire snapshots, authenticate publishers,
+or change Fetcher/Network Engine policy. Its golden-fixture tests use the
+shared IPv4 fixture from `tests/fixtures/registry-manifests/v1/ipv4.json`.
