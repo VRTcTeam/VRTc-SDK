@@ -10,7 +10,7 @@ A conforming consumer must reject:
 
 - duplicate object member names at any nesting depth, including names that
   become equal after JSON escape decoding (for example, `"registry"` and
-  `"\\u0072egistry"`);
+  `"\u0072egistry"`);
 - trailing non-whitespace data after the single JSON document;
 - unknown manifest fields, missing required fields, and malformed values;
 - a registry-family mismatch or a snapshot digest/byte-length mismatch.
