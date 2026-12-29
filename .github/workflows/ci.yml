@@ -172,6 +172,9 @@ jobs:
       - name: Type-check SDK
         run: npm run typecheck
 
+      - name: Test SDK
+        run: npm test
+
   python-sdk:
     name: Python SDK
     runs-on: ubuntu-latest
