@@ -33,7 +33,10 @@ function validateManifest(value: unknown): RegistryManifest {
     }
   }
 
-  validateRegistry(String(record.registry));
+  if (typeof record.registry !== "string") {
+    throw new TypeError("registry must be ipv4 or ipv6");
+  }
+  validateRegistry(record.registry);
   if (record.schema_version !== 1) {
     throw new TypeError("unsupported manifest schema_version");
   }
