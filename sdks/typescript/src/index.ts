@@ -125,3 +125,10 @@ export class VrtcClient {
     return payload as T;
   }
 }
+
+export {
+  createRegistryManifest,
+  parseAndVerifyRegistryManifest,
+  serializeRegistryManifest
+} from "./manifest.js";
+export type { RegistryManifest } from "./manifest.js";
