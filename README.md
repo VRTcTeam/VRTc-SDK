@@ -359,3 +359,10 @@ the canonical UTF-8 compact JSON representation with one trailing LF.
 The crate is offline and does not acquire snapshots, authenticate publishers,
 or change Fetcher/Network Engine policy. Its golden-fixture tests use the
 shared IPv4 fixture from `tests/fixtures/registry-manifests/v1/ipv4.json`.
+
+
+## M44 — Manifest parser negative cases
+
+The Rust manifest consumer now has integration regressions for duplicate JSON
+members inside nested objects, escape-equivalent member names, and trailing
+data after a JSON document. See [M44 Manifest Parser Negative Cases](docs/specifications/m44-manifest-negative-cases.md).
