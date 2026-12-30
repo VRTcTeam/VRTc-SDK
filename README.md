@@ -366,3 +366,12 @@ shared IPv4 fixture from `tests/fixtures/registry-manifests/v1/ipv4.json`.
 The Rust manifest consumer now has integration regressions for duplicate JSON
 members inside nested objects, escape-equivalent member names, and trailing
 data after a JSON document. See [M44 Manifest Parser Negative Cases](docs/specifications/m44-manifest-negative-cases.md).
+
+
+## M44 — TypeScript manifest consumer
+
+The TypeScript SDK now provides an offline version 1 registry manifest codec.
+It creates and verifies manifests from caller-supplied bytes, emits canonical
+JSON matching the shared fixture, and rejects duplicate object members before
+accepting a manifest. The codec uses Web Crypto SHA-256 and does not fetch
+registry data or change retrieval policy. See [M44 TypeScript Manifest Consumer](docs/specifications/m44-typescript-manifest-consumer.md).
