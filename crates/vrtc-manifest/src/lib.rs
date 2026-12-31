@@ -280,7 +280,12 @@ mod tests {
             sha256: "a".repeat(64),
             size_bytes: MAX_SAFE_INTEGER + 1,
         };
-        assert!(manifest.validate("ipv4").unwrap_err().contains("safe integer"));
+        assert!(
+            manifest
+                .validate("ipv4")
+                .unwrap_err()
+                .contains("safe integer")
+        );
     }
 
     #[test]
