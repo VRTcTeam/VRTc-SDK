@@ -339,39 +339,10 @@ The offline IANA registry drift report records the exact-byte SHA-256 fingerprin
 The offline IANA registry audit can optionally verify baseline and current CSV snapshots against separate local JSON manifests, or create deterministic manifests from the exact single-read snapshot metadata with `--write-baseline-manifest` and `--write-current-manifest`. Version 1 manifests bind the registry family, exact-byte SHA-256 digest, and byte length; verification fails closed on malformed, unsupported, mismatched, or structurally ambiguous manifests. Manifest output creation refuses to overwrite existing files. Manifest verification is optional for backward compatibility and does not establish publisher authenticity. It performs no network access and does not change runtime address policy. See [M43 Registry Manifest Integrity Verification](docs/specifications/m43-registry-manifest-integrity.md).
 
 
-## M44 — Cross-Language Manifest Compatibility (initial)
+## M44 — Cross-Language Manifest Compatibility
 
-The repository now contains a shared version 1 IPv4 manifest golden fixture.
-The Python registry audit test verifies that its deterministic writer emits
-the exact fixture bytes. This establishes an initial byte-level contract for
-future Rust and other language consumers; it does not claim those consumers
-are implemented. See [M43/M44 Registry Manifest Specification](docs/specifications/m43-registry-manifest-integrity.md).
+The version 1 registry manifest codec is implemented in the Python registry audit, Rust `vrtc-manifest` crate, and TypeScript SDK. All implementations use the shared IPv4 golden fixture and reject duplicate JSON object members, including nested and escape-equivalent names.
 
+Version 1 constrains `size_bytes` to the non-negative safe-integer range shared by JSON consumers: 0 through 9,007,199,254,740,991. Rust and Python enforce the same upper bound already enforced by TypeScript, preventing silent precision loss when manifests cross language boundaries. The boundary and rejection cases are covered by Rust and Python tests; TypeScript's existing safe-integer validation remains in place.
 
-## M44 — Rust manifest consumer (initial)
-
-The new `vrtc-manifest` crate provides a provider-neutral Rust implementation of
-the version 1 registry snapshot manifest contract. It computes SHA-256 over
-caller-supplied snapshot bytes, validates registry family and byte length,
-rejects duplicate JSON object members before typed deserialization, and emits
-the canonical UTF-8 compact JSON representation with one trailing LF.
-
-The crate is offline and does not acquire snapshots, authenticate publishers,
-or change Fetcher/Network Engine policy. Its golden-fixture tests use the
-shared IPv4 fixture from `tests/fixtures/registry-manifests/v1/ipv4.json`.
-
-
-## M44 — Manifest parser negative cases
-
-The Rust manifest consumer now has integration regressions for duplicate JSON
-members inside nested objects, escape-equivalent member names, and trailing
-data after a JSON document. See [M44 Manifest Parser Negative Cases](docs/specifications/m44-manifest-negative-cases.md).
-
-
-## M44 — TypeScript manifest consumer
-
-The TypeScript SDK now provides an offline version 1 registry manifest codec.
-It creates and verifies manifests from caller-supplied bytes, emits canonical
-JSON matching the shared fixture, and rejects duplicate object members before
-accepting a manifest. The codec uses Web Crypto SHA-256 and does not fetch
-registry data or change retrieval policy. See [M44 TypeScript Manifest Consumer](docs/specifications/m44-typescript-manifest-consumer.md).
+The codec operates only on caller-supplied snapshot bytes and performs no network retrieval. SHA-256 establishes byte consistency, not publisher authenticity; signing and trust-store management remain deferred. See [M44 Cross-Language Manifest Conformance](docs/specifications/m44-cross-language-conformance.md).
