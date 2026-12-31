@@ -50,7 +50,9 @@ impl RegistryManifest {
             ));
         }
         if self.size_bytes > MAX_SAFE_INTEGER {
-            return Err("size_bytes exceeds the version 1 cross-language safe integer limit".to_owned());
+            return Err(
+                "size_bytes exceeds the version 1 cross-language safe integer limit".to_owned(),
+            );
         }
         if self.sha256.len() != 64
             || !self

@@ -292,10 +292,17 @@ class RegistryDriftTests(unittest.TestCase):
             self.assertEqual(output.read_bytes(), fixture.read_bytes())
 
 
+    def test_accepts_maximum_cross_language_safe_byte_length(self):
+        with tempfile.TemporaryDirectory() as directory:
+            metadata = {"sha256": "a" * 64, "size_bytes": 9_007_199_254_740_991}
+            manifest = Path(directory) / "maximum.json"
+            write_snapshot_manifest(metadata, manifest, "ipv4")
+            verify_snapshot_manifest(metadata, manifest, "ipv4")
+
     def test_rejects_manifest_byte_length_above_cross_language_safe_limit(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_csv(directory, "snapshot.csv",
-                "192.0.0.0/24,Example,False,False,False,False\\n")
+                "192.0.0.0/24,Example,False,False,False,False\n")
             _, metadata = load_registry_snapshot(path, "ipv4")
             manifest = Path(directory) / "snapshot.json"
             manifest.write_text(json.dumps({
