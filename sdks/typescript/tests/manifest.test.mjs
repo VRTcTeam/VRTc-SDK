@@ -55,3 +55,22 @@ test("rejects registry and fingerprint mismatches", async () => {
     /fingerprint or byte length/
   );
 });
+
+
+test("accepts the maximum cross-language safe integer byte length", () => {
+  assert.doesNotThrow(() => serializeRegistryManifest({
+    registry: "ipv4",
+    schema_version: 1,
+    sha256: digest,
+    size_bytes: Number.MAX_SAFE_INTEGER
+  }));
+});
+
+test("rejects a byte length above the cross-language safe integer limit", () => {
+  assert.throws(() => serializeRegistryManifest({
+    registry: "ipv4",
+    schema_version: 1,
+    sha256: digest,
+    size_bytes: Number.MAX_SAFE_INTEGER + 1
+  }), /safe integer/);
+});

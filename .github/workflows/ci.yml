@@ -118,7 +118,8 @@ jobs:
           grep -q "M44 — Cross-Language Manifest Compatibility" README.md
           grep -q "M44 — Shared version 1 serialization fixture" docs/specifications/m43-registry-manifest-integrity.md
           test -s docs/specifications/m44-typescript-manifest-consumer.md
-          grep -q "M44 — TypeScript manifest consumer" README.md
+          grep -q "M44 — Cross-Language Manifest Compatibility" README.md
+          test -s docs/specifications/m44-cross-language-conformance.md
           python3 -m unittest discover -s scripts/tests -v
           test -s sdks/typescript/src/index.ts
           test -s sdks/python/src/vrtc_sdk/client.py

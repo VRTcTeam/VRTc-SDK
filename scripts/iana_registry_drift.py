@@ -22,6 +22,7 @@ TRACKED = (
 )
 REQUIRED = ("Address Block", *TRACKED)
 IP_VERSIONS = {"ipv4": 4, "ipv6": 6}
+MAX_SAFE_INTEGER = 9_007_199_254_740_991
 
 
 def _reject_duplicate_json_members(pairs):
@@ -114,6 +115,8 @@ def verify_snapshot_manifest(
     size = manifest["size_bytes"]
     if type(size) is not int or size < 0:
         raise ValueError(f"{manifest_path}: size_bytes must be a non-negative integer")
+    if size > MAX_SAFE_INTEGER:
+        raise ValueError(f"{manifest_path}: size_bytes exceeds the version 1 cross-language safe integer limit")
     if digest != metadata["sha256"] or size != metadata["size_bytes"]:
         raise ValueError(f"{manifest_path}: snapshot fingerprint or byte length does not match")
 
@@ -132,6 +135,8 @@ def write_snapshot_manifest(
         raise ValueError("metadata sha256 must be 64 lowercase hexadecimal characters")
     if type(size) is not int or size < 0:
         raise ValueError("metadata size_bytes must be a non-negative integer")
+    if size > MAX_SAFE_INTEGER:
+        raise ValueError("metadata size_bytes exceeds the version 1 cross-language safe integer limit")
 
     manifest = {
         "schema_version": 1,

@@ -10,6 +10,9 @@ use serde::de::{DeserializeSeed, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use sha2::{Digest, Sha256};
 
+/// Maximum exact integer shared by JSON consumers using IEEE-754 binary64.
+const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+
 /// Version 1 registry snapshot manifest. Field declaration order is canonical.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,6 +48,11 @@ impl RegistryManifest {
             return Err(format!(
                 "registry family does not match {expected_registry}"
             ));
+        }
+        if self.size_bytes > MAX_SAFE_INTEGER {
+            return Err(
+                "size_bytes exceeds the version 1 cross-language safe integer limit".to_owned(),
+            );
         }
         if self.sha256.len() != 64
             || !self
@@ -251,6 +259,31 @@ mod tests {
     fn rejects_family_and_fingerprint_mismatches() {
         assert!(parse_and_verify(FIXTURE, "ipv6", CSV).is_err());
         assert!(parse_and_verify(FIXTURE, "ipv4", b"different bytes").is_err());
+    }
+
+    #[test]
+    fn accepts_maximum_cross_language_safe_byte_length() {
+        let manifest = RegistryManifest {
+            registry: "ipv4".to_owned(),
+            schema_version: 1,
+            sha256: "a".repeat(64),
+            size_bytes: MAX_SAFE_INTEGER,
+        };
+        assert!(manifest.validate("ipv4").is_ok());
+    }
+
+    #[test]
+    fn rejects_byte_length_above_cross_language_safe_limit() {
+        let manifest = RegistryManifest {
+            registry: "ipv4".to_owned(),
+            schema_version: 1,
+            sha256: "a".repeat(64),
+            size_bytes: MAX_SAFE_INTEGER + 1,
+        };
+        assert!(manifest
+            .validate("ipv4")
+            .unwrap_err()
+            .contains("safe integer"));
     }
 
     #[test]
